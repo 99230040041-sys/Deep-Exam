@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepExam — Intelligent Secure Examination</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- MediaPipe FaceMesh & Proctoring Engine -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="/static/js/auth.js"></script>
+    <script>
+        // Enforce student role route protection immediately
+        if (typeof DeepExamAuth !== 'undefined') {
+            DeepExamAuth.requireAuth('student');
+        }
+    </script>
+    <script src="/static/js/evidence_capture.js"></script>
+    <script src="/static/js/proctor.js"></script>
+
+    <style>
+        :root {
+            --bg-base: #0B0F19;
+            --bg-surface: #111827;
+            --bg-surface-elevated: #1F2937;
+            --bg-surface-hover: #374151;
+            
+            --border-subtle: #1F2937;
+            --border-prominent: #374151;
+            --border-focus: #6366F1;
+            
+            --text-main: #F9FAFB;
+            --text-secondary: #9CA3AF;
+            --text-muted: #6B7280;
+            
+            --brand-primary: #6366F1;
+            --brand-hover: #4F46E5;
+            --brand-light: #EEF2FF;
+            --brand-glow: rgba(99, 102, 241, 0.25);
+            
+            --status-success: #10B981;
+            --status-success-bg: rgba(16, 185, 129, 0.12);
+            --status-warning: #F59E0B;
+            --status-warning-bg: rgba(245, 158, 11, 0.12);
+            --status-danger: #EF4444;
+            --status-danger-bg: rgba(239, 68, 68, 0.12);
+            
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+            
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+            --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+            --shadow-glow: 0 0 20px var(--brand-glow);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .exam-header {
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 20;
+            box-shadow: var(--shadow-md);
+        }
+
+        .header-brand-group {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #6366F1 0%, #A855F7 100%);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.4);
+        }
+
+        .logo-icon svg {
+            width: 18px;
+            height: 18px;
+            fill: white;
+        }
+
+        .brand-title {
+            font-weight: 700;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+        }
+
+        .brand-title span {
+            color: var(--brand-primary);
+        }
+
+        .exam-meta-badge {
+            background-color: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-sm);
+            padding: 4px 10px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .exam-meta-badge strong {
+            color: var(--text-main);
+        }
+
+        .header-timer-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--bg-surface-elevated);
+            padding: 6px 16px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--border-prominent);
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        .timer-icon {
+            color: var(--brand-primary);
+            display: flex;
+            align-items: center;
+        }
+
+        .timer-display {
+            font-family: var(--font-mono);
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-main);
+            letter-spacing: 0.05em;
+        }
+
+        .timer-display.low-time {
+            color: var(--status-danger);
+            animation: pulse-danger 1s infinite alternate;
+        }
+
+        @keyframes pulse-danger {
+            from { opacity: 1; }
+            to { opacity: 0.6; }
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* Student Identity Chip */
+        .student-chip-wrapper {
+            position: relative;
+        }
+
+        .student-identity-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            padding: 4px 12px 4px 5px;
+            border-radius: var(--radius-full);
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+
+        .student-identity-chip:hover, .student-identity-chip:focus {
+            background: var(--bg-surface-hover);
+            border-color: var(--brand-primary);
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
+            outline: none;
+        }
+
+        .student-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+            color: #FFFFFF;
+            font-weight: 700;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            flex-shrink: 0;
+        }
+
+        .student-chip-info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+        }
+
+        .student-chip-name {
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .student-chip-id {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .student-chip-chevron {
+            color: var(--text-muted);
+            transition: transform 0.2s ease;
+        }
+
+        .student-chip-wrapper.open .student-chip-chevron {
+            transform: rotate(180deg);
+            color: var(--brand-primary);
+        }
+
+        /* Dropdown Menu */
+        .student-dropdown-menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 240px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            padding: 6px;
+            display: none;
+            flex-direction: column;
+            gap: 2px;
+            z-index: 100;
+            animation: dropdownFade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes dropdownFade {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .student-chip-wrapper.open .student-dropdown-menu {
+            display: flex;
+        }
+
+        .student-dropdown-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-surface-elevated);
+        }
+
+        .dropdown-student-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366F1 0%, #A855F7 100%);
+            color: white;
+            font-weight: 700;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .dropdown-student-text {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .dropdown-student-text strong {
+            font-size: 0.82rem;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .dropdown-student-text span {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .dropdown-divider {
+            height: 1px;
+            background: var(--border-subtle);
+            margin: 4px 0;
+        }
+
+        .student-dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-decoration: none;
+        }
+
+        .student-dropdown-item:hover {
+            background: var(--bg-surface-elevated);
+            color: var(--text-main);
+        }
+
+        .student-dropdown-item.danger {
+            color: #F87171;
+        }
+
+        .student-dropdown-item.danger:hover {
+            background: rgba(239, 68, 68, 0.12);
+            color: #EF4444;
+        }
+
+        /* Proctoring Status Pill & Multi-level Risk States */
+        .proctor-status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: var(--radius-full);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            transition: all 0.3s ease;
+            position: relative;
+            cursor: pointer;
+        }
+
+        /* 1. Normal (Risk < 30) - Green */
+        .proctor-status-pill.normal,
+        .proctor-status-pill:not(.warning):not(.danger) {
+            background-color: var(--status-success-bg);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: var(--status-success);
+        }
+
+        .proctor-status-pill.normal .pulse-dot,
+        .proctor-status-pill:not(.warning):not(.danger) .pulse-dot {
+            background-color: var(--status-success);
+            box-shadow: 0 0 8px var(--status-success);
+            animation: beacon-pulse-green 1.8s infinite;
+        }
+
+        /* 2. Soft Alert (Risk 30-60) - Yellow */
+        .proctor-status-pill.warning {
+            background-color: var(--status-warning-bg);
+            border: 1px solid rgba(245, 158, 11, 0.5);
+            color: var(--status-warning);
+        }
+
+        .proctor-status-pill.warning .pulse-dot {
+            background-color: var(--status-warning);
+            box-shadow: 0 0 10px var(--status-warning);
+            animation: beacon-pulse-yellow 1.4s infinite;
+        }
+
+        /* 3. High Risk (Risk > 60) - Red Pulsing */
+        .proctor-status-pill.danger {
+            background-color: var(--status-danger-bg);
+            border: 1px solid rgba(239, 68, 68, 0.7);
+            color: var(--status-danger);
+            animation: pulse-danger-pill 1.2s infinite alternate;
+        }
+
+        .proctor-status-pill.danger .pulse-dot {
+            background-color: var(--status-danger);
+            box-shadow: 0 0 12px var(--status-danger);
+            animation: beacon-pulse-red 0.8s infinite;
+        }
+
+        @keyframes beacon-pulse-green {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes beacon-pulse-yellow {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { transform: scale(1.2); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+
+        @keyframes beacon-pulse-red {
+            0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.9); }
+            70% { transform: scale(1.3); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        @keyframes pulse-danger-pill {
+            from { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            to { box-shadow: 0 0 16px 2px rgba(239, 68, 68, 0.4); }
+        }
+
+        .proctor-risk-badge {
+            font-size: 0.72rem;
+            font-family: var(--font-mono);
+            padding: 1px 6px;
+            border-radius: var(--radius-sm);
+            background: rgba(0,0,0,0.25);
+            margin-left: 2px;
+        }
+
+        .btn-fullscreen {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            color: var(--text-secondary);
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .btn-fullscreen:hover {
+            background: var(--bg-surface-hover);
+            color: var(--text-main);
+            border-color: var(--border-focus);
+        }
+
+        /* Responsive Header Breakpoints */
+        @media (max-width: 960px) {
+            .student-chip-info, .student-chip-chevron {
+                display: none;
+            }
+            .student-identity-chip {
+                padding: 4px;
+            }
+            .exam-header {
+                padding: 10px 16px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .exam-meta-badge {
+                display: none;
+            }
+            .btn-fullscreen span {
+                display: none;
+            }
+            .proctor-status-pill .proctor-risk-badge {
+                display: none;
+            }
+            .header-timer-group {
+                padding: 4px 12px;
+            }
+            .timer-display {
+                font-size: 1.05rem;
+            }
+        }
+
+        .exam-workspace {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            flex: 1;
+            height: calc(100vh - 65px);
+            overflow: hidden;
+            background-color: var(--bg-base);
+        }
+
+        .question-stage {
+            display: flex;
+            flex-direction: column;
+            padding: 32px 48px;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        .question-header-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .question-number-pill {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--brand-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            padding: 4px 12px;
+            border-radius: var(--radius-full);
+        }
+
+        .question-weight {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .question-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 24px;
+        }
+
+        .question-text {
+            font-size: 1.15rem;
+            font-weight: 500;
+            line-height: 1.6;
+            color: var(--text-main);
+            margin-bottom: 20px;
+        }
+
+        .code-snippet {
+            background: #060911;
+            border: 1px solid #1e293b;
+            border-radius: var(--radius-md);
+            padding: 16px;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            color: #38bdf8;
+            margin-bottom: 24px;
+            overflow-x: auto;
+            white-space: pre;
+            line-height: 1.5;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 18px;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-item:hover {
+            border-color: rgba(99, 102, 241, 0.6);
+            background: var(--bg-surface-hover);
+            transform: translateX(2px);
+        }
+
+        .option-item.selected {
+            border-color: var(--brand-primary);
+            background: rgba(99, 102, 241, 0.12);
+            box-shadow: 0 0 0 1px var(--brand-primary);
+        }
+
+        .option-key {
+            width: 28px;
+            height: 28px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-prominent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+
+        .option-item.selected .option-key {
+            background: var(--brand-primary);
+            color: white;
+            border-color: var(--brand-primary);
+        }
+
+        .option-label {
+            font-size: 0.95rem;
+            color: var(--text-main);
+            flex: 1;
+            line-height: 1.4;
+        }
+
+        .question-action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: auto;
+            padding-top: 20px;
+        }
+
+        .nav-btn-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: var(--radius-sm);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+
+        .btn-secondary {
+            background: var(--bg-surface-elevated);
+            color: var(--text-main);
+            border: 1px solid var(--border-prominent);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: var(--bg-surface-hover);
+            border-color: var(--text-secondary);
+        }
+
+        .btn-secondary:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--brand-primary);
+            color: white;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: var(--brand-hover);
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .btn-flag {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-prominent);
+        }
+
+        .btn-flag:hover {
+            color: var(--status-warning);
+            border-color: var(--status-warning);
+        }
+
+        .btn-flag.active {
+            background: var(--status-warning-bg);
+            color: var(--status-warning);
+            border-color: var(--status-warning);
+        }
+
+        .btn-submit {
+            background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-submit:hover {
+            background: #059669;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.5);
+        }
+
+        .proctor-sidebar {
+            background: var(--bg-surface);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        .sidebar-section-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .camera-feed-card {
+            background: var(--bg-base);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            position: relative;
+            box-shadow: var(--shadow-md);
+        }
+
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #webcam-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        .face-guide-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 58%;
+            height: 72%;
+            border: 1.5px dashed rgba(99, 102, 241, 0.4);
+            border-radius: 50% 50% 45% 45%;
+            pointer-events: none;
+            box-shadow: inset 0 0 15px rgba(99, 102, 241, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .face-guide-overlay.tracking-good {
+            border-color: rgba(16, 185, 129, 0.6);
+            box-shadow: inset 0 0 15px rgba(16, 185, 129, 0.08);
+        }
+
+        .video-watermark {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(4px);
+            padding: 3px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 0.7rem;
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            background-color: var(--status-danger);
+            border-radius: 50%;
+            animation: pulse-live 1s infinite alternate;
+        }
+
+        @keyframes pulse-live {
+            from { opacity: 0.4; }
+            to { opacity: 1; }
+        }
+
+        .audio-meter-card {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+        }
+
+        .audio-meter-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .audio-bar-bg {
+            height: 6px;
+            background: var(--bg-base);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .audio-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #10B981 0%, #F59E0B 75%, #EF4444 100%);
+            border-radius: var(--radius-full);
+            transition: width 0.08s ease-out;
+        }
+
+        .telemetry-checklist {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 8px 12px;
+            font-size: 0.8rem;
+        }
+
+        .check-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+        }
+
+        .check-status {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--status-success);
+        }
+
+        .check-status.warn {
+            color: var(--status-warning);
+        }
+
+        .check-status.danger {
+            color: var(--status-danger);
+        }
+
+        .question-palette {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .palette-btn {
+            aspect-ratio: 1;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .palette-btn:hover {
+            border-color: var(--brand-primary);
+            color: var(--text-main);
+        }
+
+        .palette-btn.current {
+            border-color: var(--brand-primary);
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--brand-light);
+            font-weight: 700;
+            box-shadow: 0 0 8px var(--brand-glow);
+        }
+
+        .palette-btn.answered {
+            background: #064e3b;
+            border-color: #059669;
+            color: #a7f3d0;
+        }
+
+        .palette-btn.flagged::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 6px;
+            height: 6px;
+            background: var(--status-warning);
+            border-radius: 50%;
+        }
+
+        .toast-nudge {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: var(--text-main);
+            padding: 12px 24px;
+            border-radius: var(--radius-full);
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow-lg);
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+        }
+
+        .toast-nudge.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(11, 15, 25, 0.92);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-backdrop.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-lg);
+            width: 90%;
+            max-width: 580px;
+            padding: 36px;
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+            animation: modal-enter 0.3s ease-out;
+        }
+
+        @keyframes modal-enter {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-icon-badge {
+            width: 56px;
+            height: 56px;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px auto;
+            color: var(--brand-primary);
+        }
+
+        .modal-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .modal-desc {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            margin-bottom: 24px;
+        }
+
+        .permission-checklist {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 24px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .perm-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+
+        .perm-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-main);
+        }
+
+        .perm-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+        }
+
+        .perm-badge.granted {
+            background: var(--status-success-bg);
+            color: var(--status-success);
+        }
+
+        .perm-badge.pending {
+            background: var(--status-warning-bg);
+            color: var(--status-warning);
+        }
+
+        .btn-start-exam {
+            width: 100%;
+            padding: 14px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-start-exam:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+        }
+
+        .modal-footnote {
+            margin-top: 14px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <header class="exam-header">
+        <div class="header-brand-group">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                </div>
+                <div class="brand-title">Deep<span>Exam</span></div>
+            </div>
+            <div class="exam-meta-badge">
+                <span>Assessment:</span>
+                <strong>CS401: Distributed Systems & Architecture</strong>
+            </div>
+        </div>
+
+        <div class="header-timer-group">
+            <div class="timer-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+            </div>
+            <div class="timer-display" id="countdown-timer">45:00</div>
+        </div>
+
+        <div class="header-controls">
+            <!-- 1. Student Identity Chip (between Timer and Proctor Status) -->
+            <div class="student-chip-wrapper" id="student-chip-wrapper">
+                <div class="student-identity-chip" id="student-identity-chip" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" title="Student Account: Johnathan Doe (ST-1084)">
+                    <div class="student-avatar" id="header-student-avatar">JD</div>
+                    <div class="student-chip-info">
+                        <span class="student-chip-name" id="header-student-name">Johnathan Doe</span>
+                        <span class="student-chip-id" id="header-student-id">(ST-1084)</span>
+                    </div>
+                    <svg class="student-chip-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </div>
+
+                <!-- Dropdown Menu -->
+                <div class="student-dropdown-menu" id="student-dropdown-menu">
+                    <div class="student-dropdown-header">
+                        <div class="dropdown-student-avatar" id="dropdown-avatar">JD</div>
+                        <div class="dropdown-student-text">
+                            <strong id="dropdown-name">Johnathan Doe</strong>
+                            <span id="dropdown-id">ST-1084 · CS401</span>
+                        </div>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <a class="student-dropdown-item" id="menu-item-profile">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>My Profile</span>
+                    </a>
+                    <a class="student-dropdown-item" id="menu-item-support">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>Technical Support</span>
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <a class="student-dropdown-item danger" id="menu-item-signout">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                        <span>Sign Out</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 2. Proctoring Status Pill with Dynamic Colors & Risk Tooltip -->
+            <div class="proctor-status-pill normal" id="proctor-status" data-tooltip="Current Integrity Risk: 0% (Nominal Baseline)" title="Current Integrity Risk: 0% (Nominal Baseline)">
+                <div class="pulse-dot" id="proctor-beacon-dot"></div>
+                <span id="proctor-status-text">Proctoring Active</span>
+                <span class="proctor-risk-badge" id="proctor-risk-badge">0% Risk</span>
+            </div>
+
+            <!-- 3. Fullscreen Button -->
+            <button class="btn-fullscreen" id="fullscreen-toggle" title="Toggle Fullscreen">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+                <span>Fullscreen</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="exam-workspace">
+        <section class="question-stage">
+            <div class="question-header-meta">
+                <div class="question-number-pill" id="question-index-label">Question 1 of 5</div>
+                <div class="question-weight">Points: 2.0</div>
+            </div>
+
+            <div class="question-card">
+                <div class="question-text" id="question-text">
+                    In distributed consensus protocols (e.g., Raft), what critical guarantee does the Leader Completeness property provide?
+                </div>
+
+                <div class="code-snippet" id="question-code" style="display: none;">
+// Sample consensus heartbeat RPC
+func (rf *Raft) sendAppendEntries(server int, args *AppendEntriesArgs, reply *AppendEntriesReply) bool
+                </div>
+
+                <div class="options-list" id="options-container"></div>
+            </div>
+
+            <div class="question-action-bar">
+                <div class="nav-btn-group">
+                    <button class="btn btn-secondary" id="btn-prev" disabled>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                        Previous
+                    </button>
+                    <button class="btn btn-flag" id="btn-flag">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                            <line x1="4" y1="22" x2="4" y2="15"></line>
+                        </svg>
+                        Flag for Review
+                    </button>
+                </div>
+
+                <div class="nav-btn-group">
+                    <button class="btn btn-primary" id="btn-next">
+                        Next
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </button>
+                    <button class="btn btn-submit" id="btn-submit" style="display: none;">
+                        Submit Assessment
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <aside class="proctor-sidebar">
+            <div>
+                <div class="sidebar-section-title">
+                    <span>Live Proctor Stream</span>
+                    <span style="color: var(--status-success); font-weight: 500;">468-Mesh Active</span>
+                </div>
+                <div class="camera-feed-card">
+                    <div class="video-wrapper">
+                        <video id="webcam-video" autoplay playsinline muted></video>
+                        <div class="face-guide-overlay" id="face-guide"></div>
+                        <div class="video-watermark">
+                            <div class="live-dot"></div>
+                            <span>AI TELEMETRY ON</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="audio-meter-card">
+                <div class="audio-meter-header">
+                    <span>Microphone Activity</span>
+                    <span id="audio-db-label" style="font-family: var(--font-mono); font-weight: 600;">-60 dBFS</span>
+                </div>
+                <div class="audio-bar-bg">
+                    <div class="audio-bar-fill" id="audio-meter-fill"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="sidebar-section-title">
+                    <span>Multimodal Diagnostics</span>
+                </div>
+                <div class="telemetry-checklist">
+                    <div class="check-item">
+                        <div class="check-label">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                            <span>Gaze Tracking</span>
+                        </div>
+                        <span class="check-status" id="status-gaze">Center Screen</span>
+                    </div>
+
+                    <div class="check-item">
+                        <div class="check-label">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                            </svg>
+                            <span>Face & Head Pose</span>
+                        </div>
+                        <span class="check-status" id="status-face">Yaw: 0° | Pitch: 0°</span>
+                    </div>
+
+                    <div class="check-item">
+                        <div class="check-label">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                <line x1="8" y1="21" x2="16" y2="21"></line>
+                                <line x1="12" y1="17" x2="12" y2="21"></line>
+                            </svg>
+                            <span>Speech & MAR</span>
+                        </div>
+                        <span class="check-status" id="status-mar">MAR: 0.12 (Silent)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="sidebar-section-title">
+                    <span>Integrity Diagnostics</span>
+                    <span style="color: #F87171; font-size: 0.7rem; font-weight: 600;">Test Hook</span>
+                </div>
+                <button type="button" class="btn-dev-simulate" id="btn-simulate-phone" style="width: 100%; padding: 8px 12px; font-size: 0.78rem; font-weight: 600; border-radius: var(--radius-sm); background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s ease;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                    <span>Simulate Phone Detection (91%)</span>
+                </button>
+            </div>
+
+            <div>
+                <div class="sidebar-section-title">
+                    <span>Question Overview</span>
+                </div>
+                <div class="question-palette" id="question-palette"></div>
+            </div>
+        </aside>
+    </main>
+
+    <div class="toast-nudge" id="nudge-toast">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="nudge-text">Please keep your focus centered on the examination screen.</span>
+    </div>
+
+    <div class="modal-backdrop" id="start-modal">
+        <div class="modal-card">
+            <div class="modal-icon-badge">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+            </div>
+            <h2 class="modal-title">Ready to Begin Assessment</h2>
+            <p class="modal-desc">
+                DeepExam uses transparent multimodal AI with real-time 468-point facial mesh, gaze tracking, acoustic monitoring, and compound pattern correlation.
+            </p>
+
+            <div class="permission-checklist">
+                <div class="perm-row">
+                    <div class="perm-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M23 7l-7 5 7 5V7z"></path>
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                        </svg>
+                        <span>Camera & 468-FaceMesh Access</span>
+                    </div>
+                    <span class="perm-badge pending" id="perm-camera">Checking...</span>
+                </div>
+
+                <div class="perm-row">
+                    <div class="perm-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                            <line x1="12" y1="19" x2="12" y2="23"></line>
+                            <line x1="8" y1="23" x2="16" y2="23"></line>
+                        </svg>
+                        <span>Microphone & Acoustic VAD</span>
+                    </div>
+                    <span class="perm-badge pending" id="perm-mic">Checking...</span>
+                </div>
+
+                <div class="perm-row">
+                    <div class="perm-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                        </svg>
+                        <span>Browser Fullscreen Enforcement</span>
+                    </div>
+                    <span class="perm-badge granted">Enabled on Start</span>
+                </div>
+            </div>
+
+            <button class="btn-start-exam" id="btn-begin-exam">
+                <span>Authorize Devices & Start Exam</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+            </button>
+            <div class="modal-footnote">
+                Clicking start will request device permissions and switch to full screen.
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Student Sign Out Confirmation Modal                           -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="modal-backdrop hidden" id="student-signout-modal">
+        <div class="modal-card" style="max-width: 440px;">
+            <div class="modal-icon-badge" style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #EF4444;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </div>
+            <h2 class="modal-title" style="font-size: 1.25rem;">Confirm Sign Out</h2>
+            <p class="modal-desc" style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 24px;">
+                Are you sure? Your exam progress will be saved and you can resume within 15 minutes.
+            </p>
+
+            <div style="display: flex; gap: 12px; width: 100%;">
+                <button type="button" class="btn" id="btn-cancel-signout" style="flex: 1; padding: 11px 18px; border-radius: var(--radius-sm); background: var(--bg-surface-elevated); border: 1px solid var(--border-prominent); color: var(--text-secondary); font-weight: 600; cursor: pointer; transition: all 0.2s ease;">
+                    Cancel
+                </button>
+                <button type="button" class="btn" id="btn-confirm-signout" style="flex: 1; padding: 11px 18px; border-radius: var(--radius-sm); background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); border: none; color: white; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35); transition: all 0.2s ease;">
+                    Sign Out
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Student Profile Modal                                         -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="modal-backdrop hidden" id="student-profile-modal">
+        <div class="modal-card" style="max-width: 460px; text-align: left;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+                <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand-primary)" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                    Student Examination Profile
+                </h3>
+                <button type="button" id="btn-close-profile" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.3rem; line-height: 1;">&times;</button>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 14px; background: var(--bg-surface-elevated); padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); margin-bottom: 16px;">
+                <div class="student-avatar" id="profile-modal-avatar" style="width: 44px; height: 44px; font-size: 1.1rem;">JD</div>
+                <div>
+                    <div id="profile-modal-name" style="font-weight: 700; font-size: 1rem; color: var(--text-main);">Johnathan Doe</div>
+                    <div id="profile-modal-id" style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--text-muted);">ID: ST-1084</div>
+                </div>
+            </div>
+
+            <div class="permission-checklist" style="margin-bottom: 20px; font-size: 0.82rem;">
+                <div class="perm-row">
+                    <span style="color: var(--text-muted);">Active Examination:</span>
+                    <strong style="color: var(--text-main);" id="profile-modal-exam">CS401: Distributed Systems</strong>
+                </div>
+                <div class="perm-row">
+                    <span style="color: var(--text-muted);">Authentication Status:</span>
+                    <span style="color: var(--status-success); font-family: var(--font-mono); font-size: 0.75rem;">Verified Student (JWT)</span>
+                </div>
+                <div class="perm-row">
+                    <span style="color: var(--text-muted);">AI Proctoring Engine:</span>
+                    <span style="color: var(--brand-primary); font-weight: 600;">MediaPipe 468-Mesh Active</span>
+                </div>
+                <div class="perm-row">
+                    <span style="color: var(--text-muted);">Session Integrity:</span>
+                    <span id="profile-modal-integrity" style="color: var(--status-success); font-weight: 700;">100% (Nominal)</span>
+                </div>
+            </div>
+
+            <button type="button" id="btn-done-profile" class="btn-start-exam" style="padding: 10px 16px; font-size: 0.88rem;">
+                Close Profile
+            </button>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Technical Support Modal                                       -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="modal-backdrop hidden" id="student-support-modal">
+        <div class="modal-card" style="max-width: 480px; text-align: left;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+                <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    Technical Support & Help Desk
+                </h3>
+                <button type="button" id="btn-close-support" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.3rem; line-height: 1;">&times;</button>
+            </div>
+
+            <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px;">
+                If you encounter camera disconnects, unexpected audio warnings, or network latency during your assessment, please review the troubleshooting checklist below:
+            </p>
+
+            <div class="permission-checklist" style="margin-bottom: 20px; font-size: 0.8rem; gap: 10px;">
+                <div>
+                    <strong style="color: var(--text-main);">1. Camera or Microphone Not Responding:</strong>
+                    <div style="color: var(--text-muted); margin-top: 2px;">Verify that external applications (e.g., Zoom, Teams) are closed and not locking hardware streams.</div>
+                </div>
+                <div>
+                    <strong style="color: var(--text-main);">2. Accidental Tab Switch or Loss of Focus:</strong>
+                    <div style="color: var(--text-muted); margin-top: 2px;">Return immediately to the exam window and click Fullscreen to clear soft integrity alerts.</div>
+                </div>
+                <div>
+                    <strong style="color: var(--text-main);">3. Proctor Command Desk:</strong>
+                    <div style="color: var(--text-muted); margin-top: 2px;">Live examiner hotline: <span style="color: #A5B4FC; font-family: var(--font-mono);">support@deepexam.edu</span></div>
+                </div>
+            </div>
+
+            <button type="button" id="btn-done-support" class="btn-start-exam" style="padding: 10px 16px; font-size: 0.88rem;">
+                Return to Examination
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const examQuestions = [
+            {
+                id: 1,
+                text: "In distributed consensus protocols (e.g., Raft), what critical guarantee does the Leader Completeness property provide?",
+                code: null,
+                points: 2.0,
+                options: [
+                    { key: "A", text: "If a log entry is committed in a given term, it will be present in the logs of the leaders for all higher-numbered terms." },
+                    { key: "B", text: "A leader can commit entries from previous terms immediately upon receiving quorum acknowledgments." },
+                    { key: "C", text: "All follower nodes have identical commit indexes at every millisecond snapshot." },
+                    { key: "D", text: "Split-brain elections are mathematically impossible regardless of network partition configurations." }
+                ],
+                correctKey: "A"
+            },
+            {
+                id: 2,
+                text: "Consider the following memory allocation snippet. Which memory corruption vulnerability is present under concurrency?",
+                code: "void* process_buffer(size_t len) {\n    static char* cache = NULL;\n    if (!cache) { cache = malloc(len); }\n    return cache;\n}",
+                points: 2.0,
+                options: [
+                    { key: "A", text: "Stack overflow due to unbounded recursive allocation." },
+                    { key: "B", text: "Data race on non-atomic singleton initialization leading to potential double allocation and memory leaks." },
+                    { key: "C", text: "Format string exploit from unescaped buffer pointers." },
+                    { key: "D", text: "Deadlock on kernel spinlocks." }
+                ],
+                correctKey: "B"
+            },
+            {
+                id: 3,
+                text: "In explainable AI (XAI) feature attribution methods, what is the mathematical property satisfied when the sum of Shapley values equals the difference between the model output and expected baseline value?",
+                code: null,
+                points: 2.5,
+                options: [
+                    { key: "A", text: "Anonymity / Symmetry" },
+                    { key: "B", text: "Monotonicity" },
+                    { key: "C", text: "Efficiency (Additive Local Accuracy)" },
+                    { key: "D", text: "Continuity" }
+                ],
+                correctKey: "C"
+            },
+            {
+                id: 4,
+                text: "When performing 3D head pose estimation from monocular 2D facial landmarks, which OpenCV algorithm computes the rotation and translation vectors relative to a canonical 3D face model?",
+                code: null,
+                points: 2.0,
+                options: [
+                    { key: "A", text: "cv2.solvePnP (Perspective-n-Point)" },
+                    { key: "B", text: "cv2.findHomography" },
+                    { key: "C", text: "cv2.Canny edge detector" },
+                    { key: "D", text: "cv2.goodFeaturesToTrack" }
+                ],
+                correctKey: "A"
+            },
+            {
+                id: 5,
+                text: "Under the CAP theorem in distributed database design, what trade-off must be made during a network partition (P)?",
+                code: null,
+                points: 2.5,
+                options: [
+                    { key: "A", text: "The system must choose between Latency (L) and Durability (D)." },
+                    { key: "B", text: "The system must choose between Consistency (C) and Availability (A)." },
+                    { key: "C", text: "Both Consistency and Availability are maintained if synchronous replication is active." },
+                    { key: "D", text: "Linearizability is guaranteed at the cost of disk throughput." }
+                ],
+                correctKey: "B"
+            }
+        ];
+
+        const state = {
+            currentIndex: 0,
+            answers: {},
+            flagged: new Set(),
+            timeRemainingSeconds: 45 * 60,
+            timerInterval: null,
+            mediaStream: null,
+            isExamStarted: false,
+            proctorEngine: null
+        };
+
+        const elements = {
+            timerDisplay: document.getElementById('countdown-timer'),
+            questionIndexLabel: document.getElementById('question-index-label'),
+            questionText: document.getElementById('question-text'),
+            questionCode: document.getElementById('question-code'),
+            optionsContainer: document.getElementById('options-container'),
+            btnPrev: document.getElementById('btn-prev'),
+            btnNext: document.getElementById('btn-next'),
+            btnSubmit: document.getElementById('btn-submit'),
+            btnFlag: document.getElementById('btn-flag'),
+            paletteContainer: document.getElementById('question-palette'),
+            webcamVideo: document.getElementById('webcam-video'),
+            faceGuide: document.getElementById('face-guide'),
+            audioFill: document.getElementById('audio-meter-fill'),
+            audioLabel: document.getElementById('audio-db-label'),
+            statusGaze: document.getElementById('status-gaze'),
+            statusFace: document.getElementById('status-face'),
+            statusMar: document.getElementById('status-mar'),
+            nudgeToast: document.getElementById('nudge-toast'),
+            nudgeText: document.getElementById('nudge-text'),
+            startModal: document.getElementById('start-modal'),
+            btnBeginExam: document.getElementById('btn-begin-exam'),
+            permCamera: document.getElementById('perm-camera'),
+            permMic: document.getElementById('perm-mic'),
+            proctorStatus: document.getElementById('proctor-status'),
+            proctorStatusText: document.getElementById('proctor-status-text'),
+            fullscreenToggle: document.getElementById('fullscreen-toggle')
+        };
+
+        function renderQuestion(index) {
+            const q = examQuestions[index];
+            state.currentIndex = index;
+
+            elements.questionIndexLabel.textContent = `Question ${index + 1} of ${examQuestions.length}`;
+            elements.questionText.textContent = q.text;
+
+            if (q.code) {
+                elements.questionCode.textContent = q.code;
+                elements.questionCode.style.display = 'block';
+            } else {
+                elements.questionCode.style.display = 'none';
+            }
+
+            elements.optionsContainer.innerHTML = '';
+            q.options.forEach(opt => {
+                const isSelected = state.answers[q.id] === opt.key;
+                const optEl = document.createElement('div');
+                optEl.className = `option-item ${isSelected ? 'selected' : ''}`;
+                optEl.innerHTML = `
+                    <div class="option-key">${opt.key}</div>
+                    <div class="option-label">${opt.text}</div>
+                `;
+                optEl.addEventListener('click', () => selectAnswer(q.id, opt.key));
+                elements.optionsContainer.appendChild(optEl);
+            });
+
+            elements.btnPrev.disabled = index === 0;
+            if (index === examQuestions.length - 1) {
+                elements.btnNext.style.display = 'none';
+                elements.btnSubmit.style.display = 'inline-flex';
+            } else {
+                elements.btnNext.style.display = 'inline-flex';
+                elements.btnSubmit.style.display = 'none';
+            }
+
+            elements.btnFlag.classList.toggle('active', state.flagged.has(q.id));
+            renderPalette();
+        }
+
+        function selectAnswer(questionId, key) {
+            state.answers[questionId] = key;
+            renderQuestion(state.currentIndex);
+        }
+
+        function toggleFlag() {
+            const currentQId = examQuestions[state.currentIndex].id;
+            if (state.flagged.has(currentQId)) {
+                state.flagged.delete(currentQId);
+            } else {
+                state.flagged.add(currentQId);
+            }
+            renderQuestion(state.currentIndex);
+        }
+
+        function renderPalette() {
+            elements.paletteContainer.innerHTML = '';
+            examQuestions.forEach((q, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'palette-btn';
+                btn.textContent = idx + 1;
+
+                if (idx === state.currentIndex) btn.classList.add('current');
+                if (state.answers[q.id]) btn.classList.add('answered');
+                if (state.flagged.has(q.id)) btn.classList.add('flagged');
+
+                btn.addEventListener('click', () => renderQuestion(idx));
+                elements.paletteContainer.appendChild(btn);
+            });
+        }
+
+        function startTimer() {
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            
+            state.timerInterval = setInterval(() => {
+                if (state.timeRemainingSeconds <= 0) {
+                    clearInterval(state.timerInterval);
+                    submitExam(true);
+                    return;
+                }
+
+                state.timeRemainingSeconds--;
+                const mins = Math.floor(state.timeRemainingSeconds / 60);
+                const secs = state.timeRemainingSeconds % 60;
+                elements.timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+                if (state.timeRemainingSeconds <= 300) {
+                    elements.timerDisplay.classList.add('low-time');
+                }
+            }, 1000);
+        }
+
+        async function initializeMediaHardware() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
+                    audio: true
+                });
+
+                state.mediaStream = stream;
+                elements.webcamVideo.srcObject = stream;
+
+                elements.permCamera.textContent = 'Granted';
+                elements.permCamera.className = 'perm-badge granted';
+                elements.permMic.textContent = 'Granted';
+                elements.permMic.className = 'perm-badge granted';
+                elements.faceGuide.classList.add('tracking-good');
+
+                return true;
+            } catch (err) {
+                console.error("Hardware initialization error:", err);
+                elements.permCamera.textContent = 'Denied / Unavailable';
+                elements.permCamera.className = 'perm-badge pending';
+                elements.permMic.textContent = 'Denied / Unavailable';
+                elements.permMic.className = 'perm-badge pending';
+                
+                showNudge("Camera or microphone permission is required to proceed.");
+                return false;
+            }
+        }
+
+        function setupProctoringEngine() {
+            const engine = ProctoringEngine.getInstance({
+                enableVisualDetection: true,
+                enableAudioMonitoring: true,
+                enablePatternDetection: true,
+                enableBrowserTelemetry: true,
+                detectionFPS: 10,
+                gazeThreshold: 20,
+                yawThreshold: 25,
+                prolongedGazeAwayDuration: 5000,
+                talkingThreshold: -45,
+                whisperThreshold: -55,
+                suspiciousPatternThreshold: 3,
+                patternDetectionWindow: 10000,
+                onEvent: (event) => {
+                    console.log('Event:', event);
+                    handleProctorEvent(event);
+                },
+                onPattern: (pattern) => {
+                    console.warn('Pattern:', pattern);
+                    handleProctorPattern(pattern);
+                },
+                onTelemetry: (telemetry) => {
+                    updateTelemetryUI(telemetry);
+                }
+            });
+
+            state.proctorEngine = engine;
+            if (typeof DeepExamEvidence !== 'undefined') {
+                DeepExamEvidence.setVideoElement(elements.webcamVideo);
+                DeepExamEvidence.attachProctorEngineListeners(engine);
+            }
+            engine.start(elements.webcamVideo, state.mediaStream);
+        }
+
+        function updateTelemetryUI(telemetry) {
+            const gazeDir = telemetry.gaze.direction;
+            elements.statusGaze.textContent = gazeDir === 'center' ? 'Center Screen' : `Looking ${gazeDir.toUpperCase()}`;
+            elements.statusGaze.className = `check-status ${telemetry.gaze.isAway ? 'warn' : ''}`;
+
+            const yaw = telemetry.headPose.yaw;
+            const pitch = telemetry.headPose.pitch;
+            elements.statusFace.textContent = `Yaw: ${yaw}° | Pitch: ${pitch}°`;
+            elements.statusFace.className = `check-status ${Math.abs(yaw) > 25 ? 'warn' : ''}`;
+
+            const marVal = telemetry.mar.toFixed(2);
+            if (telemetry.isTalking) {
+                elements.statusMar.textContent = `MAR: ${marVal} (Talking)`;
+                elements.statusMar.className = 'check-status warn';
+            } else if (telemetry.isWhispering) {
+                elements.statusMar.textContent = `MAR: ${marVal} (Whisper)`;
+                elements.statusMar.className = 'check-status warn';
+            } else {
+                elements.statusMar.textContent = `MAR: ${marVal} (Silent)`;
+                elements.statusMar.className = 'check-status';
+            }
+
+            const dbfs = telemetry.dbfs;
+            const pct = Math.min(100, Math.max(0, Math.round(((dbfs + 80) / 80) * 100)));
+            elements.audioFill.style.width = `${pct}%`;
+            elements.audioLabel.textContent = `${dbfs} dBFS`;
+
+            // Calculate instantaneous telemetry risk
+            if (telemetry.faceCount > 1) {
+                setProctorRiskLevel(92, 'Multiple Faces Detected');
+            } else if (telemetry.gaze && telemetry.gaze.isAway && telemetry.isTalking) {
+                setProctorRiskLevel(88, 'Looking Away While Speaking');
+            } else if (telemetry.gaze && telemetry.gaze.isAway) {
+                setProctorRiskLevel(45, 'Off-Screen Gaze Deviation');
+            } else if (telemetry.isTalking) {
+                setProctorRiskLevel(35, 'Active Speech / Audio');
+            } else {
+                setProctorRiskLevel(0, 'Nominal Baseline');
+            }
+        }
+
+        // -------------------------------------------------------------
+        // Proctoring Status Colors & Dynamic Tooltip
+        // -------------------------------------------------------------
+        let currentRiskScore = 0;
+        let riskResetTimer = null;
+
+        function setProctorRiskLevel(score, reason = '') {
+            currentRiskScore = Math.max(0, Math.min(100, Math.round(score)));
+            const statusEl = document.getElementById('proctor-status');
+            const statusTextEl = document.getElementById('proctor-status-text');
+            const badgeEl = document.getElementById('proctor-risk-badge');
+            const beaconDot = document.getElementById('proctor-beacon-dot');
+
+            if (!statusEl) return;
+
+            let tooltipText = `Current Integrity Risk: ${currentRiskScore}% (Nominal Baseline)`;
+            if (currentRiskScore > 60) {
+                statusEl.className = 'proctor-status-pill danger';
+                if (statusTextEl) statusTextEl.textContent = 'Integrity Warning';
+                tooltipText = `🚨 High Integrity Risk: ${currentRiskScore}% (${reason || 'Critical Anomaly Detected'})`;
+            } else if (currentRiskScore >= 30) {
+                statusEl.className = 'proctor-status-pill warning';
+                if (statusTextEl) statusTextEl.textContent = 'Soft Alert Active';
+                tooltipText = `⚠ Soft Integrity Alert: ${currentRiskScore}% (${reason || 'Elevated Telemetry'})`;
+            } else {
+                statusEl.className = 'proctor-status-pill normal';
+                if (statusTextEl) statusTextEl.textContent = 'Proctoring Active';
+                tooltipText = `✔ Current Integrity Risk: ${currentRiskScore}% (Nominal Baseline)`;
+            }
+
+            statusEl.setAttribute('data-tooltip', tooltipText);
+            statusEl.title = tooltipText;
+            if (badgeEl) badgeEl.textContent = `${currentRiskScore}% Risk`;
+
+            const profileInteg = document.getElementById('profile-modal-integrity');
+            if (profileInteg) {
+                profileInteg.textContent = `${100 - currentRiskScore}% (${currentRiskScore > 60 ? 'High Risk' : (currentRiskScore >= 30 ? 'Moderate Alert' : 'Nominal')})`;
+                profileInteg.style.color = currentRiskScore > 60 ? 'var(--status-danger)' : (currentRiskScore >= 30 ? 'var(--status-warning)' : 'var(--status-success)');
+            }
+        }
+
+        function triggerTemporaryRiskSpike(score, reason, durationMs = 5000) {
+            setProctorRiskLevel(score, reason);
+            if (riskResetTimer) clearTimeout(riskResetTimer);
+            riskResetTimer = setTimeout(() => {
+                setProctorRiskLevel(0, 'Nominal Baseline');
+            }, durationMs);
+        }
+
+        function handleProctorEvent(event) {
+            const type = event.type || event.eventType;
+            if (typeof DeepExamEvidence !== 'undefined') {
+                if (type === 'MULTIPLE_FACES') {
+                    DeepExamEvidence.triggerCapture('multiple_faces', { riskScore: 92, metadata: event });
+                } else if (type === 'AUDIO_TALKING_DETECTED') {
+                    DeepExamEvidence.triggerCapture('talking_detected', { riskScore: 78, metadata: event });
+                } else if (type === 'PROLONGED_GAZE_AWAY') {
+                    DeepExamEvidence.triggerCapture('gaze_deviation', { riskScore: 68, metadata: event });
+                } else if (type === 'BROWSER_TAB_BLUR') {
+                    DeepExamEvidence.triggerCapture('tab_switch', { riskScore: 82, metadata: event });
+                } else if (type && type.startsWith('CLIPBOARD_')) {
+                    DeepExamEvidence.triggerCapture('copy_paste', { riskScore: 70, metadata: event });
+                } else if (type === 'FULLSCREEN_EXITED') {
+                    DeepExamEvidence.triggerCapture('fullscreen_exit', { riskScore: 65, metadata: event });
+                } else if (type && type.toLowerCase().includes('phone')) {
+                    DeepExamEvidence.triggerCapture('phone_detected', { riskScore: 91, metadata: event });
+                } else if (type && type.toLowerCase().includes('book')) {
+                    DeepExamEvidence.triggerCapture('book_detected', { riskScore: 85, metadata: event });
+                }
+            }
+
+            if (event.type === 'BROWSER_TAB_BLUR') {
+                triggerTemporaryRiskSpike(82, 'Browser Tab Blur / Switched Window');
+                showNudge("⚠ Attention: Leaving the exam tab is logged as an integrity anomaly.");
+            } else if (event.type === 'FULLSCREEN_EXITED') {
+                triggerTemporaryRiskSpike(65, 'Fullscreen Exited');
+                showNudge("⚠ Exam requires full screen. Please stay in fullscreen mode.");
+            } else if (event.type === 'CLIPBOARD_PASTE' || event.type === 'CLIPBOARD_COPY') {
+                triggerTemporaryRiskSpike(70, 'Clipboard Intercepted');
+                showNudge("⚠ Clipboard action intercepted and logged.");
+            } else if (event.type === 'PROLONGED_GAZE_AWAY') {
+                triggerTemporaryRiskSpike(68, 'Sustained Gaze Deviation');
+                showNudge(`ℹ Gaze directed away (${event.direction}) for > 5s. Please focus on your screen.`);
+            } else if (event.type === 'MULTIPLE_FACES') {
+                triggerTemporaryRiskSpike(92, 'Multiple Faces Detected');
+                showNudge("🚨 Alert: Multiple faces detected in camera frame.");
+            } else if (event.type === 'AUDIO_TALKING_DETECTED') {
+                triggerTemporaryRiskSpike(78, 'Speech / Audio Activity');
+            }
+        }
+
+        function handleProctorPattern(pattern) {
+            if (typeof DeepExamEvidence !== 'undefined') {
+                if (pattern.pattern === 'objectAndLookingAway') {
+                    DeepExamEvidence.triggerCapture('phone_detected', { riskScore: 91, metadata: pattern });
+                } else if (pattern.pattern === 'multipleFacesWithAudio') {
+                    DeepExamEvidence.triggerCapture('multiple_faces', { riskScore: 96, metadata: pattern });
+                } else if (pattern.pattern === 'lookingAwayAndTalking' || pattern.pattern === 'headTurnedTalking') {
+                    DeepExamEvidence.triggerCapture('talking_detected', { riskScore: 88, metadata: pattern });
+                }
+            }
+
+            if (pattern.pattern === 'lookingAwayAndTalking') {
+                triggerTemporaryRiskSpike(88, 'Looking Away While Speaking');
+                showNudge("🚨 Pattern Detected: Looking away from screen while speaking.");
+            } else if (pattern.pattern === 'multipleFacesWithAudio') {
+                triggerTemporaryRiskSpike(96, 'Multiple Faces With Speech');
+                showNudge("🚨 Pattern Detected: Multiple faces detected during active conversation.");
+            } else if (pattern.pattern === 'headTurnedTalking') {
+                triggerTemporaryRiskSpike(85, 'Head Turned Away While Speaking');
+                showNudge("🚨 Pattern Detected: Head turned away while talking.");
+            } else if (pattern.pattern === 'objectAndLookingAway') {
+                triggerTemporaryRiskSpike(91, 'Suspicious Device / Object Detected');
+                showNudge("⚠ Sustained downward gaze detected. Please look at the exam.");
+            }
+        }
+
+        // -------------------------------------------------------------
+        // Student Identity Chip & Header Details Initialization
+        // -------------------------------------------------------------
+        function updateStudentHeaderInfo() {
+            let user = null;
+            if (typeof DeepExamAuth !== 'undefined') {
+                user = DeepExamAuth.getUser();
+            }
+            if (!user) {
+                try {
+                    const raw = localStorage.getItem('deepexam_user') || localStorage.getItem('deepexam_student');
+                    if (raw) user = JSON.parse(raw);
+                } catch (e) {}
+            }
+
+            const studentName = (user && user.name) ? user.name : 'Johnathan Doe';
+            const studentId = (user && (user.student_id || user.id)) ? (user.student_id || user.id) : 'ST-1084';
+            const examCode = (user && user.exam_code) ? user.exam_code : 'CS401';
+            const examTitle = (user && user.exam_title) ? user.exam_title : 'CS401: Distributed Systems & Architecture';
+
+            // Compute Initials
+            const initials = studentName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'JD';
+
+            // Header Elements
+            const avatarEl = document.getElementById('header-student-avatar');
+            const nameEl = document.getElementById('header-student-name');
+            const idEl = document.getElementById('header-student-id');
+            const chipEl = document.getElementById('student-identity-chip');
+
+            if (avatarEl) avatarEl.textContent = initials;
+            if (nameEl) nameEl.textContent = studentName;
+            if (idEl) idEl.textContent = `(${studentId})`;
+            if (chipEl) chipEl.title = `Student Account: ${studentName} (${studentId})`;
+
+            // Dropdown Elements
+            const dropAvatar = document.getElementById('dropdown-avatar');
+            const dropName = document.getElementById('dropdown-name');
+            const dropId = document.getElementById('dropdown-id');
+
+            if (dropAvatar) dropAvatar.textContent = initials;
+            if (dropName) dropName.textContent = studentName;
+            if (dropId) dropId.textContent = `${studentId} · ${examCode}`;
+
+            // Profile Modal Elements
+            const profAvatar = document.getElementById('profile-modal-avatar');
+            const profName = document.getElementById('profile-modal-name');
+            const profId = document.getElementById('profile-modal-id');
+            const profExam = document.getElementById('profile-modal-exam');
+
+            if (profAvatar) profAvatar.textContent = initials;
+            if (profName) profName.textContent = studentName;
+            if (profId) profId.textContent = `ID: ${studentId}`;
+            if (profExam) profExam.textContent = examTitle;
+        }
+
+        // -------------------------------------------------------------
+        // Dropdown Menu & Modals Event Handlers
+        // -------------------------------------------------------------
+        const chipWrapper = document.getElementById('student-chip-wrapper');
+        const chipBtn = document.getElementById('student-identity-chip');
+        const signoutModal = document.getElementById('student-signout-modal');
+        const profileModal = document.getElementById('student-profile-modal');
+        const supportModal = document.getElementById('student-support-modal');
+
+        // Toggle dropdown on chip click
+        if (chipBtn && chipWrapper) {
+            chipBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = chipWrapper.classList.toggle('open');
+                chipBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+
+        // Close dropdown on outside click
+        document.addEventListener('click', (e) => {
+            if (chipWrapper && !chipWrapper.contains(e.target)) {
+                chipWrapper.classList.remove('open');
+                if (chipBtn) chipBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        // Dropdown Items
+        const menuItemProfile = document.getElementById('menu-item-profile');
+        if (menuItemProfile) {
+            menuItemProfile.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (chipWrapper) chipWrapper.classList.remove('open');
+                openProfileModal();
+            });
+        }
+
+        const menuItemSupport = document.getElementById('menu-item-support');
+        if (menuItemSupport) {
+            menuItemSupport.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (chipWrapper) chipWrapper.classList.remove('open');
+                openSupportModal();
+            });
+        }
+
+        const menuItemSignout = document.getElementById('menu-item-signout');
+        if (menuItemSignout) {
+            menuItemSignout.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (chipWrapper) chipWrapper.classList.remove('open');
+                openSignoutModal();
+            });
+        }
+
+        // Profile Modal
+        function openProfileModal() {
+            updateStudentHeaderInfo();
+            if (profileModal) profileModal.classList.remove('hidden');
+        }
+        function closeProfileModal() {
+            if (profileModal) profileModal.classList.add('hidden');
+        }
+        const btnCloseProfile = document.getElementById('btn-close-profile');
+        const btnDoneProfile = document.getElementById('btn-done-profile');
+        if (btnCloseProfile) btnCloseProfile.addEventListener('click', closeProfileModal);
+        if (btnDoneProfile) btnDoneProfile.addEventListener('click', closeProfileModal);
+
+        // Support Modal
+        function openSupportModal() {
+            if (supportModal) supportModal.classList.remove('hidden');
+        }
+        function closeSupportModal() {
+            if (supportModal) supportModal.classList.add('hidden');
+        }
+        const btnCloseSupport = document.getElementById('btn-close-support');
+        const btnDoneSupport = document.getElementById('btn-done-support');
+        if (btnCloseSupport) btnCloseSupport.addEventListener('click', closeSupportModal);
+        if (btnDoneSupport) btnDoneSupport.addEventListener('click', closeSupportModal);
+
+        // Sign Out Confirmation Flow
+        function openSignoutModal() {
+            if (signoutModal) signoutModal.classList.remove('hidden');
+        }
+        function closeSignoutModal() {
+            if (signoutModal) signoutModal.classList.add('hidden');
+        }
+        const btnCancelSignout = document.getElementById('btn-cancel-signout');
+        const btnConfirmSignout = document.getElementById('btn-confirm-signout');
+        if (btnCancelSignout) btnCancelSignout.addEventListener('click', closeSignoutModal);
+
+        if (btnConfirmSignout) {
+            btnConfirmSignout.addEventListener('click', async () => {
+                btnConfirmSignout.disabled = true;
+                btnConfirmSignout.textContent = 'Signing Out...';
+
+                const token = (typeof DeepExamAuth !== 'undefined' ? DeepExamAuth.getToken() : null) || 
+                              localStorage.getItem('deepexam_token') || 
+                              localStorage.getItem('token');
+
+                try {
+                    if (token) {
+                        await fetch('/api/auth/logout', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${token}`
+                            }
+                        });
+                    }
+                } catch (err) {
+                    console.warn('Logout request failed:', err);
+                }
+
+                // Clear all authentication credentials
+                if (typeof DeepExamAuth !== 'undefined' && typeof DeepExamAuth.logout === 'function') {
+                    DeepExamAuth.logout(false);
+                } else {
+                    localStorage.removeItem('deepexam_token');
+                    localStorage.removeItem('deepexam_user');
+                    localStorage.removeItem('deepexam_role');
+                    localStorage.removeItem('deepexam_student');
+                    localStorage.removeItem('deepexam_session_token');
+                    localStorage.removeItem('token');
+                }
+
+                // Redirect to student login
+                window.location.href = '/student/login';
+            });
+        }
+
+        // Close modal backdrops on clicking outside card
+        [signoutModal, profileModal, supportModal].forEach(modalEl => {
+            if (modalEl) {
+                modalEl.addEventListener('click', (e) => {
+                    if (e.target === modalEl) modalEl.classList.add('hidden');
+                });
+            }
+        });
+
+        // Close dropdown and modals on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (chipWrapper) chipWrapper.classList.remove('open');
+                closeProfileModal();
+                closeSupportModal();
+                closeSignoutModal();
+            }
+        });
+
+        async function requestFullscreenEnforcement() {
+            try {
+                if (!document.fullscreenElement) {
+                    await document.documentElement.requestFullscreen();
+                }
+            } catch (err) {
+                console.warn("Fullscreen request error:", err);
+            }
+        }
+
+        function showNudge(msg) {
+            elements.nudgeText.textContent = msg;
+            elements.nudgeToast.classList.add('show');
+            setTimeout(() => {
+                elements.nudgeToast.classList.remove('show');
+            }, 4500);
+        }
+
+        function submitExam(isAuto = false) {
+            const answeredCount = Object.keys(state.answers).length;
+            const totalCount = examQuestions.length;
+
+            if (!isAuto) {
+                const confirmMsg = `You have completed ${answeredCount} of ${totalCount} questions.\n\nAre you sure you want to submit your exam?`;
+                if (!confirm(confirmMsg)) return;
+            }
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            if (state.proctorEngine) state.proctorEngine.stop();
+            if (state.mediaStream) {
+                state.mediaStream.getTracks().forEach(track => track.stop());
+            }
+
+            alert("Exam submitted successfully! Generating Explainable Integrity Report...");
+            window.location.reload();
+        }
+
+        elements.btnPrev.addEventListener('click', () => {
+            if (state.currentIndex > 0) renderQuestion(state.currentIndex - 1);
+        });
+
+        elements.btnNext.addEventListener('click', () => {
+            if (state.currentIndex < examQuestions.length - 1) renderQuestion(state.currentIndex + 1);
+        });
+
+        elements.btnFlag.addEventListener('click', toggleFlag);
+        elements.btnSubmit.addEventListener('click', () => submitExam(false));
+
+        elements.fullscreenToggle.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                requestFullscreenEnforcement();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        const btnSimulatePhone = document.getElementById('btn-simulate-phone');
+        if (btnSimulatePhone) {
+            btnSimulatePhone.addEventListener('click', () => {
+                if (typeof DeepExamEvidence !== 'undefined') {
+                    DeepExamEvidence.triggerCapture('phone_detected', {
+                        riskScore: 91,
+                        metadata: { trigger: 'manual_dev_simulation', source: 'simulate_phone_button' }
+                    });
+                }
+                triggerTemporaryRiskSpike(91, 'Simulated Unauthorized Device (Phone)', 6000);
+            });
+        }
+
+        elements.btnBeginExam.addEventListener('click', async () => {
+            elements.btnBeginExam.disabled = true;
+            elements.btnBeginExam.innerHTML = 'Connecting Devices & AI Models...';
+            
+            const hardwareReady = await initializeMediaHardware();
+            if (hardwareReady) {
+                await requestFullscreenEnforcement();
+                elements.startModal.classList.add('hidden');
+                state.isExamStarted = true;
+                startTimer();
+                setupProctoringEngine();
+                showNudge("Proctoring session initialized. 468-point AI tracking is active.");
+            } else {
+                elements.btnBeginExam.disabled = false;
+                elements.btnBeginExam.innerHTML = 'Authorize Devices & Start Exam';
+            }
+        });
+
+        // Initialize UI & Student details
+        renderQuestion(0);
+        updateStudentHeaderInfo();
+        setProctorRiskLevel(0, 'Nominal Baseline');
+        initializeMediaHardware();
+    </script>
+</body>
+</html>

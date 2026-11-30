@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instructor Login — DeepExam Proctor Command Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script src="/static/js/auth.js"></script>
+
+    <style>
+        :root {
+            --bg-base: #0B0F19;
+            --bg-sidebar: #0E1322;
+            --bg-surface: #111827;
+            --bg-surface-elevated: #1F2937;
+            --bg-surface-hover: #263347;
+            
+            --border-subtle: #1F2937;
+            --border-prominent: #374151;
+            --border-focus: #8B5CF6;
+            
+            --text-main: #F9FAFB;
+            --text-secondary: #9CA3AF;
+            --text-muted: #6B7280;
+            
+            --brand-purple: #8B5CF6;
+            --brand-purple-glow: rgba(139, 92, 246, 0.3);
+            --brand-primary: #6366F1;
+            --brand-gradient: linear-gradient(135deg, #6366F1 0%, #A855F7 100%);
+            --btn-purple-gradient: linear-gradient(135deg, #6366F1 0%, #8B5CF6 50%, #A855F7 100%);
+            
+            --status-success: #10B981;
+            --status-success-bg: rgba(16, 185, 129, 0.12);
+            --status-danger: #EF4444;
+            --status-danger-bg: rgba(239, 68, 68, 0.12);
+            --status-danger-border: rgba(239, 68, 68, 0.35);
+            
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 20px;
+            --radius-full: 9999px;
+            
+            --shadow-card: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 4px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            position: relative;
+            padding: 40px 20px;
+        }
+
+        /* Ambient Background Glow */
+        .ambient-glow {
+            position: absolute;
+            width: 550px;
+            height: 550px;
+            border-radius: 50%;
+            filter: blur(140px);
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .glow-top-right {
+            top: -150px;
+            right: -100px;
+            background: #8B5CF6;
+        }
+        .glow-bottom-left {
+            bottom: -150px;
+            left: -100px;
+            background: #6366F1;
+        }
+
+        .auth-container {
+            width: 100%;
+            max-width: 890px;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            gap: 28px;
+            z-index: 10;
+            margin: auto;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* 1. Main Instructor Login Card                                 */
+        /* ------------------------------------------------------------- */
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(17, 24, 39, 0.92);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 38px 34px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            position: relative;
+        }
+
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #6366F1, #8B5CF6, #C084FC);
+            border-top-left-radius: var(--radius-lg);
+            border-top-right-radius: var(--radius-lg);
+        }
+
+        /* Role Indicator Badge */
+        .role-badge-wrap {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+        }
+
+        .role-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(139, 92, 246, 0.14);
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            padding: 4px 10px;
+            border-radius: var(--radius-full);
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #C084FC;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+
+        .badge-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #A855F7;
+            box-shadow: 0 0 8px #A855F7;
+        }
+
+        .card-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .brand-logo-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-box {
+            width: 42px;
+            height: 42px;
+            background: var(--brand-gradient);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.35rem;
+            color: #FFFFFF;
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .brand-text {
+            font-size: 1.45rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #FFFFFF;
+        }
+
+        .brand-text span {
+            background: linear-gradient(135deg, #A5B4FC 0%, #C084FC 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .title-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .page-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            letter-spacing: -0.01em;
+        }
+
+        .page-subtitle {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+        }
+
+        /* Error / Notification Banner */
+        .alert-banner {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            background: var(--status-danger-bg);
+            border: 1px solid var(--status-danger-border);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: 0.84rem;
+            color: #FCA5A5;
+            animation: fadeInShake 0.3s ease-out;
+        }
+
+        .alert-banner.show {
+            display: flex;
+        }
+
+        .alert-banner.success {
+            background: var(--status-success-bg);
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #6EE7B7;
+        }
+
+        @keyframes fadeInShake {
+            0% { opacity: 0; transform: translateY(-6px); }
+            40% { transform: translateX(-4px); }
+            70% { transform: translateX(4px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Form Inputs & Controls                                        */
+        /* ------------------------------------------------------------- */
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-label {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            color: var(--text-muted);
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s ease;
+        }
+
+        .form-input {
+            width: 100%;
+            background: #0D1322;
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-md);
+            padding: 12px 14px 12px 42px;
+            color: #FFFFFF;
+            font-family: var(--font-sans);
+            font-size: 0.92rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            border-color: var(--brand-purple);
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
+            background: #111827;
+        }
+
+        .form-input:focus + .input-icon,
+        .input-wrapper:focus-within .input-icon {
+            color: #C084FC;
+        }
+
+        .form-input.error {
+            border-color: var(--status-danger);
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+        .form-input.error:focus {
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+        }
+
+        .btn-toggle-password {
+            position: absolute;
+            right: 12px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: color 0.2s ease;
+        }
+
+        .btn-toggle-password:hover {
+            color: var(--text-secondary);
+        }
+
+        .form-options-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            padding-top: 2px;
+        }
+
+        .remember-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .custom-checkbox {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #0D1322;
+            border: 1px solid var(--border-prominent);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .custom-checkbox:checked {
+            background: var(--brand-purple);
+            border-color: var(--brand-purple);
+        }
+
+        .custom-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 5px;
+            width: 4px;
+            height: 8px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        .link-forgot {
+            color: #C084FC;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+
+        .link-forgot:hover {
+            color: #E9D5FF;
+            text-decoration: underline;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Primary Submit Button & Spinner                               */
+        /* ------------------------------------------------------------- */
+        .btn-submit {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 13px 20px;
+            background: var(--btn-purple-gradient);
+            color: #FFFFFF;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 0.96rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(124, 58, 237, 0.4);
+            transition: all 0.25s ease;
+            position: relative;
+            outline: none;
+            margin-top: 4px;
+        }
+
+        .btn-submit:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 26px rgba(139, 92, 246, 0.55);
+            filter: brightness(1.08);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .spinner {
+            display: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #FFFFFF;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+
+        .btn-submit.loading .spinner {
+            display: inline-block;
+        }
+
+        .btn-submit.loading .btn-text,
+        .btn-submit.loading .btn-arrow {
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Secondary Actions & Divider                                   */
+        /* ------------------------------------------------------------- */
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-muted);
+            font-size: 0.76rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-subtle);
+        }
+
+        .btn-sso {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 11px 16px;
+            background: rgba(31, 41, 55, 0.6);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-md);
+            color: var(--text-main);
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-sso:hover {
+            background: var(--bg-surface-elevated);
+            border-color: #6B7280;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .footer-nav-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            padding-top: 4px;
+        }
+
+        .link-sub-nav {
+            color: var(--text-muted);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s ease;
+        }
+
+        .link-sub-nav:hover {
+            color: var(--text-secondary);
+        }
+
+        .security-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.76rem;
+            color: #6EE7B7;
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 6px 10px;
+            margin-top: 2px;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* 2. Info Side Panel                                            */
+        /* ------------------------------------------------------------- */
+        .info-panel {
+            width: 100%;
+            max-width: 360px;
+            background: rgba(17, 24, 39, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 34px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 24px;
+        }
+
+        .info-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-icon-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: rgba(139, 92, 246, 0.16);
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            color: #C084FC;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .info-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+
+        .features-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .feature-item-icon {
+            font-size: 1.15rem;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .feature-text strong {
+            display: block;
+            color: #FFFFFF;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .info-footer-compliance {
+            background: rgba(139, 92, 246, 0.08);
+            border: 1px solid rgba(139, 92, 246, 0.22);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            font-size: 0.78rem;
+            color: #DDD6FE;
+            line-height: 1.45;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Responsive Breakpoints                                        */
+        /* ------------------------------------------------------------- */
+        @media (max-width: 820px) {
+            body {
+                padding: 24px 16px;
+            }
+
+            .auth-container {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .login-card {
+                max-width: 100%;
+                padding: 30px 22px;
+            }
+
+            .info-panel {
+                max-width: 100%;
+                padding: 24px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Glow Backgrounds -->
+    <div class="ambient-glow glow-top-right"></div>
+    <div class="ambient-glow glow-bottom-left"></div>
+
+    <div class="auth-container">
+        
+        <!-- 1. Main Instructor Login Card -->
+        <main class="login-card">
+            
+            <!-- Role Indicator Badge -->
+            <div class="role-badge-wrap">
+                <div class="role-badge" id="role-badge">
+                    <span class="badge-dot"></span>
+                    <span id="role-text">Examiner</span>
+                </div>
+            </div>
+
+            <header class="card-header">
+                <a href="/" class="brand-logo-row">
+                    <div class="logo-box">S</div>
+                    <div class="brand-text">Deep<span>Exam</span></div>
+                </a>
+                
+                <div class="title-group">
+                    <h1 class="page-title">Instructor Login</h1>
+                    <p class="page-subtitle">Access the proctoring command center</p>
+                </div>
+            </header>
+
+            <!-- Inline Alert / Error Banner -->
+            <div class="alert-banner" id="alert-banner">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="alert-icon">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span id="alert-message">Invalid email or password.</span>
+            </div>
+
+            <!-- Login Form -->
+            <form class="auth-form" id="instructor-login-form" novalidate>
+                
+                <!-- Field 1: Email -->
+                <div class="form-group">
+                    <label class="form-label" for="email">Institutional Email</label>
+                    <div class="input-wrapper">
+                        <div class="input-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                                <polyline points="22,6 12,13 2,6"></polyline>
+                            </svg>
+                        </div>
+                        <input type="email" id="email" name="email" class="form-input" placeholder="e.g. admin@deepexam.edu" autocomplete="email" value="admin@deepexam.edu" required>
+                    </div>
+                </div>
+
+                <!-- Field 2: Password -->
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <div class="input-wrapper">
+                        <div class="input-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                        </div>
+                        <input type="password" id="password" name="password" class="form-input" placeholder="Enter instructor password" autocomplete="current-password" required>
+                        <button type="button" class="btn-toggle-password" id="toggle-password" title="Show or hide password" tabindex="-1">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="eye-icon">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Options Row -->
+                <div class="form-options-row">
+                    <label class="remember-label">
+                        <input type="checkbox" id="remember-me" class="custom-checkbox" checked>
+                        <span>Remember me</span>
+                    </label>
+                    <a href="javascript:void(0)" class="link-forgot" id="btn-forgot-pwd">Forgot password?</a>
+                </div>
+
+                <!-- Primary Submit Button -->
+                <button type="submit" class="btn-submit" id="btn-submit" disabled>
+                    <span class="spinner"></span>
+                    <span class="btn-text">Sign In to Dashboard</span>
+                    <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </button>
+
+                <!-- Divider -->
+                <div class="divider">OR</div>
+
+                <!-- SSO Button -->
+                <button type="button" class="btn-sso" id="btn-sso-login">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2">
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                        <polyline points="10 17 15 12 10 7"></polyline>
+                        <line x1="15" y1="12" x2="3" y2="12"></line>
+                    </svg>
+                    <span>Sign in with Institutional SSO</span>
+                </button>
+
+                <!-- Navigation Links -->
+                <div class="footer-nav-row">
+                    <a href="/" class="link-sub-nav">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                        <span>Back to Home</span>
+                    </a>
+                    
+                    <a href="javascript:void(0)" class="link-sub-nav" id="btn-request-access">Request Access</a>
+                </div>
+
+                <!-- Security Indicator -->
+                <div class="security-badge">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <span>Secure connection (TLS) · AES-256 Encrypted</span>
+                </div>
+
+            </form>
+        </main>
+
+        <!-- 2. Info Side Panel -->
+        <aside class="info-panel">
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+                <div class="info-header">
+                    <div class="info-icon-badge">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                            <polyline points="2 17 12 22 22 17"></polyline>
+                            <polyline points="2 12 12 17 22 12"></polyline>
+                        </svg>
+                    </div>
+                    <h2 class="info-title">You will have access to:</h2>
+                </div>
+
+                <ul class="features-list">
+                    <li class="feature-item">
+                        <span class="feature-item-icon">📊</span>
+                        <div class="feature-text">
+                            <strong>Live session monitoring</strong>
+                            <span>Real-time integrity scores, face tracking, and multi-sensor telemetry</span>
+                        </div>
+                    </li>
+
+                    <li class="feature-item">
+                        <span class="feature-item-icon">📸</span>
+                        <div class="feature-text">
+                            <strong>Forensic evidence review</strong>
+                            <span>Timestamped suspicious snapshots with SHAP explainability</span>
+                        </div>
+                    </li>
+
+                    <li class="feature-item">
+                        <span class="feature-item-icon">⚖️</span>
+                        <div class="feature-text">
+                            <strong>Alert adjudication</strong>
+                            <span>Evaluate behavioral flags, dismiss false alarms, or mark for review</span>
+                        </div>
+                    </li>
+
+                    <li class="feature-item">
+                        <span class="feature-item-icon">🔐</span>
+                        <div class="feature-text">
+                            <strong>Audit trail</strong>
+                            <span>Cryptographic candidate history and tamper-evident PDF reports</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="info-footer-compliance">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12" y2="8"></line>
+                </svg>
+                <span>All actions are logged for institutional compliance.</span>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Controller Script                                             -->
+    <!-- ------------------------------------------------------------- -->
+    <script>
+        const form = document.getElementById('instructor-login-form');
+        const inputEmail = document.getElementById('email');
+        const inputPassword = document.getElementById('password');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnTogglePassword = document.getElementById('toggle-password');
+        const btnSsoLogin = document.getElementById('btn-sso-login');
+        const btnForgotPwd = document.getElementById('btn-forgot-pwd');
+        const btnRequestAccess = document.getElementById('btn-request-access');
+        const alertBanner = document.getElementById('alert-banner');
+        const alertMessage = document.getElementById('alert-message');
+        const roleText = document.getElementById('role-text');
+
+        // Security: Failed Attempts Rate Limiter
+        const MAX_ATTEMPTS = 5;
+        const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+
+        function getFailedAttempts() {
+            const data = JSON.parse(localStorage.getItem('deepexam_inst_lockout') || '{}');
+            if (data.lockoutUntil && Date.now() < data.lockoutUntil) {
+                return data;
+            }
+            if (data.lockoutUntil && Date.now() >= data.lockoutUntil) {
+                localStorage.removeItem('deepexam_inst_lockout');
+                return { count: 0, lockoutUntil: null };
+            }
+            return data.count ? data : { count: 0, lockoutUntil: null };
+        }
+
+        function recordFailedAttempt() {
+            const data = getFailedAttempts();
+            data.count = (data.count || 0) + 1;
+            if (data.count >= MAX_ATTEMPTS) {
+                data.lockoutUntil = Date.now() + LOCKOUT_DURATION_MS;
+            }
+            localStorage.setItem('deepexam_inst_lockout', JSON.stringify(data));
+            checkLockoutState();
+        }
+
+        function clearFailedAttempts() {
+            localStorage.removeItem('deepexam_inst_lockout');
+        }
+
+        let lockoutTimerInterval = null;
+
+        function checkLockoutState() {
+            const data = getFailedAttempts();
+            if (data.lockoutUntil && Date.now() < data.lockoutUntil) {
+                btnSubmit.disabled = true;
+                inputEmail.disabled = true;
+                inputPassword.disabled = true;
+
+                if (!lockoutTimerInterval) {
+                    lockoutTimerInterval = setInterval(() => {
+                        const remaining = Math.max(0, Math.ceil((data.lockoutUntil - Date.now()) / 1000));
+                        if (remaining <= 0) {
+                            clearInterval(lockoutTimerInterval);
+                            lockoutTimerInterval = null;
+                            clearFailedAttempts();
+                            inputEmail.disabled = false;
+                            inputPassword.disabled = false;
+                            hideAlert();
+                            checkFormValidity();
+                        } else {
+                            const mins = Math.floor(remaining / 60);
+                            const secs = remaining % 60;
+                            const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+                            showAlert(`Too many attempts. Try again in ${timeStr}.`);
+                        }
+                    }, 1000);
+                }
+                const remaining = Math.ceil((data.lockoutUntil - Date.now()) / 1000);
+                const mins = Math.floor(remaining / 60);
+                const secs = remaining % 60;
+                showAlert(`Too many attempts. Try again in ${mins}:${secs < 10 ? '0' : ''}${secs}.`);
+                return true;
+            }
+            return false;
+        }
+
+        // Check remembered email from localStorage
+        const savedEmail = localStorage.getItem('deepexam_remembered_inst_email');
+        if (savedEmail) {
+            inputEmail.value = savedEmail;
+        }
+
+        // Toggle Password Visibility
+        btnTogglePassword.addEventListener('click', () => {
+            const isPassword = inputPassword.type === 'password';
+            inputPassword.type = isPassword ? 'text' : 'password';
+            btnTogglePassword.innerHTML = isPassword ? `
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>` : `
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>`;
+        });
+
+        // Form Validation & Button State
+        function checkFormValidity() {
+            if (checkLockoutState()) return;
+            const valid = inputEmail.value.trim() !== '' && inputPassword.value.trim() !== '';
+            btnSubmit.disabled = !valid;
+        }
+
+        [inputEmail, inputPassword].forEach(input => {
+            input.addEventListener('input', () => {
+                input.classList.remove('error');
+                checkFormValidity();
+            });
+        });
+
+        checkFormValidity();
+        checkLockoutState();
+
+        // Helper Dialogs
+        btnForgotPwd.addEventListener('click', () => {
+            showAlert("Forgot your password? Please contact your institution's DeepExam administrator or IT department to request a secure reset.", false);
+        });
+
+        btnRequestAccess.addEventListener('click', () => {
+            showAlert("Instructor credentials are institutional. Please request proctoring access through your department coordinator.", false);
+        });
+
+        // SSO Mock Login
+        btnSsoLogin.addEventListener('click', () => {
+            inputEmail.value = 'admin@deepexam.edu';
+            inputPassword.value = 'Admin@12345';
+            checkFormValidity();
+            form.dispatchEvent(new Event('submit'));
+        });
+
+        function showAlert(msg, isError = true) {
+            alertMessage.textContent = msg;
+            alertBanner.className = isError ? 'alert-banner show' : 'alert-banner show success';
+        }
+
+        function hideAlert() {
+            alertBanner.className = 'alert-banner';
+        }
+
+        // Form Submit
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (checkLockoutState()) return;
+
+            hideAlert();
+
+            const email = inputEmail.value.trim();
+            const password = inputPassword.value.trim();
+
+            let hasError = false;
+            if (!email) { inputEmail.classList.add('error'); hasError = true; }
+            if (!password) { inputPassword.classList.add('error'); hasError = true; }
+
+            if (hasError) {
+                showAlert("Please enter both email and password.");
+                return;
+            }
+
+            btnSubmit.disabled = true;
+            btnSubmit.classList.add('loading');
+
+            try {
+                const response = await fetch('/api/auth/instructor/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'SUCCESS') {
+                    clearFailedAttempts();
+
+                    // Remember Me handling
+                    if (document.getElementById('remember-me').checked) {
+                        localStorage.setItem('deepexam_remembered_inst_email', email);
+                    } else {
+                        localStorage.removeItem('deepexam_remembered_inst_email');
+                    }
+
+                    // Save JWT + user session
+                    if (data.token) {
+                        localStorage.setItem('deepexam_token', data.token);
+                        localStorage.setItem('deepexam_inst_token', data.token);
+                    }
+                    const instUser = data.instructor || data.user || { email: email, role: 'examiner' };
+                    localStorage.setItem('deepexam_user', JSON.stringify(instUser));
+                    localStorage.setItem('deepexam_inst_user', JSON.stringify(instUser));
+                    localStorage.setItem('deepexam_role', instUser.role || 'examiner');
+                    localStorage.setItem('deepexam_last_activity', String(Date.now()));
+
+                    if (instUser.role && roleText) {
+                        roleText.textContent = instUser.role === 'instructor' ? 'Examiner' : instUser.role.toUpperCase();
+                    }
+
+                    showAlert("Authentication verified. Redirecting to Command Center...", false);
+
+                    setTimeout(() => {
+                        window.location.href = data.redirect || '/dashboard';
+                    }, 500);
+
+                } else {
+                    btnSubmit.classList.remove('loading');
+                    btnSubmit.disabled = false;
+                    recordFailedAttempt();
+
+                    inputPassword.classList.add('error');
+                    showAlert(data.error || "Invalid email or password.");
+                }
+            } catch (err) {
+                console.error("Instructor login error:", err);
+                btnSubmit.classList.remove('loading');
+                btnSubmit.disabled = false;
+                showAlert("Unable to connect. Please try again.");
+            }
+        });
+    </script>
+</body>
+</html>

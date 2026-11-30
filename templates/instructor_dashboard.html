@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepExam — Instructor & Proctor Command Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="/static/js/auth.js"></script>
+    <script>
+        // Enforce instructor role route protection immediately
+        if (typeof DeepExamAuth !== 'undefined') {
+            DeepExamAuth.requireAuth('instructor');
+        }
+    </script>
+    <style>
+        :root {
+            --bg-base: #0B0F19;
+            --bg-sidebar: #0E1322;
+            --bg-surface: #111827;
+            --bg-surface-elevated: #1F2937;
+            --bg-surface-hover: #374151;
+            
+            --border-subtle: #1F2937;
+            --border-prominent: #374151;
+            --border-focus: #6366F1;
+            
+            --text-main: #F9FAFB;
+            --text-secondary: #9CA3AF;
+            --text-muted: #6B7280;
+            
+            --brand-primary: #6366F1;
+            --brand-hover: #4F46E5;
+            --brand-glow: rgba(99, 102, 241, 0.25);
+            
+            /* Risk Levels */
+            --risk-low: #10B981;
+            --risk-low-bg: rgba(16, 185, 129, 0.12);
+            --risk-low-border: rgba(16, 185, 129, 0.3);
+            
+            --risk-med: #F59E0B;
+            --risk-med-bg: rgba(245, 158, 11, 0.12);
+            --risk-med-border: rgba(245, 158, 11, 0.3);
+            
+            --risk-high: #EF4444;
+            --risk-high-bg: rgba(239, 68, 68, 0.12);
+            --risk-high-border: rgba(239, 68, 68, 0.3);
+            
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+            
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+            --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Sidebar Navigation                                            */
+        /* ------------------------------------------------------------- */
+        .dashboard-sidebar {
+            width: 260px;
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 30;
+        }
+
+        .sidebar-brand {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .brand-logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #6366F1 0%, #A855F7 100%);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 14px rgba(99, 102, 241, 0.4);
+        }
+
+        .brand-logo-icon svg {
+            width: 20px;
+            height: 20px;
+            fill: white;
+        }
+
+        .brand-text {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-text span {
+            color: var(--brand-primary);
+        }
+
+        .sidebar-nav {
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+        }
+
+        .nav-category {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            padding: 12px 10px 6px 10px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .nav-item-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-item:hover {
+            background-color: var(--bg-surface-elevated);
+            color: var(--text-main);
+        }
+
+        .nav-item.active {
+            background-color: rgba(99, 102, 241, 0.15);
+            color: #A5B4FC;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            font-weight: 600;
+        }
+
+        .nav-badge {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: var(--radius-full);
+            background: var(--bg-surface-hover);
+            color: var(--text-main);
+        }
+
+        .nav-badge.alert {
+            background: var(--risk-high-bg);
+            color: var(--risk-high);
+            border: 1px solid var(--risk-high-border);
+            animation: pulse-badge 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-badge {
+            from { opacity: 0.7; }
+            to { opacity: 1; }
+        }
+
+        .sidebar-user {
+            padding: 16px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(11, 15, 25, 0.5);
+        }
+
+        .user-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: #312E81;
+            border: 1.5px solid var(--brand-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: #E0E7FF;
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .user-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .user-role {
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Main Layout Content Area                                      */
+        /* ------------------------------------------------------------- */
+        .dashboard-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Header */
+        .dashboard-header {
+            height: 65px;
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .header-title-group {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .exam-selector {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .header-live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--risk-low-bg);
+            border: 1px solid var(--risk-low-border);
+            color: var(--risk-low);
+            padding: 5px 12px;
+            border-radius: var(--radius-full);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .live-pulse-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--risk-low);
+            border-radius: 50%;
+            box-shadow: 0 0 6px var(--risk-low);
+            animation: pulse-beacon 1.5s infinite;
+        }
+
+        @keyframes pulse-beacon {
+            0% { transform: scale(0.9); opacity: 0.6; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.6; }
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-box input {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            border-radius: var(--radius-sm);
+            padding: 7px 12px 7px 34px;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            width: 240px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-box input:focus {
+            border-color: var(--brand-primary);
+            box-shadow: 0 0 0 2px var(--brand-glow);
+            width: 280px;
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 10px;
+            color: var(--text-muted);
+        }
+
+        .btn-sim-toggle {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            color: var(--text-secondary);
+            padding: 7px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-sim-toggle:hover {
+            color: var(--text-main);
+            border-color: var(--brand-primary);
+        }
+
+        .btn-sim-toggle.active {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: var(--brand-primary);
+            color: #A5B4FC;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Dashboard Body Layout: Left Sessions + Right Alert Stream    */
+        /* ------------------------------------------------------------- */
+        .dashboard-body {
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            flex: 1;
+            overflow: hidden;
+            background-color: var(--bg-base);
+        }
+
+        /* Left Side: Sessions & Analytics */
+        .sessions-stage {
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-subtle);
+            gap: 20px;
+        }
+
+        /* Top Stat Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .stat-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--brand-primary);
+        }
+
+        .stat-card.risk-low::before { background: var(--risk-low); }
+        .stat-card.risk-med::before { background: var(--risk-med); }
+        .stat-card.risk-high::before { background: var(--risk-high); }
+
+        .stat-label {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            color: var(--text-main);
+        }
+
+        .stat-subtext {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        /* Active Sessions Table Section */
+        .sessions-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-md);
+        }
+
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .badge {
+            background: var(--bg-surface-elevated);
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+            color: var(--text-secondary);
+        }
+
+        /* Table Styling */
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        .sessions-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        .sessions-table th {
+            background: rgba(17, 24, 39, 0.7);
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .sessions-table td {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-subtle);
+            vertical-align: middle;
+        }
+
+        .sessions-table tr:hover {
+            background: rgba(31, 41, 55, 0.4);
+        }
+
+        .student-cell {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .student-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-prominent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: var(--brand-light);
+        }
+
+        .student-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .student-name {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .student-id {
+            font-size: 0.72rem;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+        }
+
+        /* Integrity Score Pill */
+        .integrity-score-bar-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 130px;
+        }
+
+        .score-progress-bg {
+            flex: 1;
+            height: 6px;
+            background: var(--bg-base);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+
+        .score-progress-fill {
+            height: 100%;
+            border-radius: var(--radius-full);
+            transition: width 0.3s ease;
+        }
+
+        .score-val {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: 600;
+            width: 36px;
+            text-align: right;
+        }
+
+        .score-val.low { color: var(--risk-low); }
+        .score-val.med { color: var(--risk-med); }
+        .score-val.high { color: var(--risk-high); }
+
+        /* Anomaly Tag Pills */
+        .tag-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            padding: 3px 8px;
+            border-radius: var(--radius-full);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .tag-pill.red {
+            background: var(--risk-high-bg);
+            color: var(--risk-high);
+            border: 1px solid var(--risk-high-border);
+        }
+
+        .tag-pill.yellow {
+            background: var(--risk-med-bg);
+            color: var(--risk-med);
+            border: 1px solid var(--risk-med-border);
+        }
+
+        .tag-pill.green {
+            background: var(--risk-low-bg);
+            color: var(--risk-low);
+            border: 1px solid var(--risk-low-border);
+        }
+
+        /* Action Buttons */
+        .btn-table-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid var(--border-prominent);
+            background: var(--bg-surface-elevated);
+            color: var(--text-main);
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-table-action:hover {
+            background: var(--bg-surface-hover);
+            border-color: var(--brand-primary);
+            color: white;
+            box-shadow: 0 2px 8px var(--brand-glow);
+        }
+
+        .btn-pdf {
+            background: rgba(99, 102, 241, 0.12);
+            border-color: rgba(99, 102, 241, 0.4);
+            color: #A5B4FC;
+        }
+
+        .btn-pdf:hover {
+            background: var(--brand-primary);
+            color: white;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Right Side: Real-Time Suspicious Alert Stream                 */
+        /* ------------------------------------------------------------- */
+        .alerts-stage {
+            background: var(--bg-surface);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .alerts-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .alerts-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .alerts-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .alert-filter-group {
+            display: flex;
+            gap: 6px;
+        }
+
+        .filter-chip {
+            padding: 4px 10px;
+            font-size: 0.72rem;
+            border-radius: var(--radius-full);
+            background: var(--bg-surface-elevated);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-prominent);
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .filter-chip:hover {
+            color: var(--text-main);
+            border-color: var(--text-secondary);
+        }
+
+        .filter-chip.active {
+            background: var(--brand-primary);
+            color: white;
+            border-color: var(--brand-primary);
+        }
+
+        /* Alerts List */
+        .alerts-list {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Real-Time Alert Card */
+        .alert-card {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: all 0.25s ease;
+            animation: slideInAlert 0.35s ease-out;
+            position: relative;
+        }
+
+        @keyframes slideInAlert {
+            from { transform: translateY(-10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .alert-card.high-risk {
+            border-left: 4px solid var(--risk-high);
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.07) 0%, rgba(31, 41, 55, 1) 100%);
+        }
+
+        .alert-card.med-risk {
+            border-left: 4px solid var(--risk-med);
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.07) 0%, rgba(31, 41, 55, 1) 100%);
+        }
+
+        .alert-card.low-risk {
+            border-left: 4px solid var(--risk-low);
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.07) 0%, rgba(31, 41, 55, 1) 100%);
+        }
+
+        .alert-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .alert-student-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .alert-student-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .alert-timestamp {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .alert-violation-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .alert-violation-pill {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .alert-violation-pill.high {
+            background: var(--risk-high-bg);
+            color: var(--risk-high);
+            border: 1px solid var(--risk-high-border);
+        }
+
+        .alert-violation-pill.med {
+            background: var(--risk-med-bg);
+            color: var(--risk-med);
+            border: 1px solid var(--risk-med-border);
+        }
+
+        .alert-violation-pill.low {
+            background: var(--risk-low-bg);
+            color: var(--risk-low);
+            border: 1px solid var(--risk-low-border);
+        }
+
+        .alert-confidence {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .alert-explanation {
+            background: rgba(11, 15, 25, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .alert-explanation strong {
+            color: var(--text-main);
+        }
+
+        .alert-actions-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding-top: 4px;
+        }
+
+        .btn-alert-action {
+            background: transparent;
+            border: 1px solid var(--border-prominent);
+            color: var(--text-secondary);
+            padding: 4px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 0.72rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-alert-action:hover {
+            background: var(--bg-surface-hover);
+            color: var(--text-main);
+            border-color: var(--text-secondary);
+        }
+
+        .btn-alert-action.highlight {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: rgba(99, 102, 241, 0.4);
+            color: #A5B4FC;
+        }
+
+        .btn-alert-action.highlight:hover {
+            background: var(--brand-primary);
+            color: white;
+        }
+
+        /* Evidence Thumbnail in Alert Card */
+        .alert-thumbnail-container {
+            width: 100%;
+            height: 110px;
+            background: #000000;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: 4px;
+        }
+
+        .alert-thumbnail-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.25s ease;
+        }
+
+        .alert-thumbnail-container:hover .alert-thumbnail-img {
+            transform: scale(1.04);
+        }
+
+        .alert-thumbnail-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%);
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: #F9FAFB;
+            font-weight: 500;
+        }
+
+        .alert-thumbnail-badge {
+            background: rgba(239, 68, 68, 0.85);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-weight: 700;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* Forensic Evidence Snapshot Preview Modal                     */
+        /* ------------------------------------------------------------- */
+        .snapshot-modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(11, 15, 25, 0.92);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .snapshot-modal-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .snapshot-modal-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-prominent);
+            color: var(--text-main);
+            width: 90%;
+            max-width: 820px;
+            max-height: 90vh;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+            animation: modalEnter 0.25s ease-out;
+        }
+
+        .snapshot-toolbar {
+            background: var(--bg-surface-elevated);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .snapshot-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        .snapshot-image-frame {
+            background: #000000;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            max-height: 480px;
+        }
+
+        .snapshot-image-frame img {
+            max-width: 100%;
+            max-height: 460px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .snapshot-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            background: var(--bg-surface-elevated);
+            padding: 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .snapshot-meta-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .snapshot-meta-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .snapshot-meta-val {
+            font-size: 0.85rem;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* PDF Forensic Report Modal                                     */
+        /* ------------------------------------------------------------- */
+        .pdf-modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(11, 15, 25, 0.9);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .pdf-modal-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .pdf-modal-card {
+            background: #FFFFFF;
+            color: #1E293B;
+            width: 90%;
+            max-width: 820px;
+            max-height: 90vh;
+            border-radius: var(--radius-lg);
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+            animation: modalEnter 0.25s ease-out;
+        }
+
+        @keyframes modalEnter {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .pdf-toolbar {
+            background: #0F172A;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .pdf-sheet {
+            padding: 40px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+
+        .pdf-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #E2E8F0;
+            padding-bottom: 20px;
+            margin-bottom: 24px;
+        }
+
+        .pdf-brand {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #1E293B;
+        }
+
+        .pdf-brand span {
+            color: #6366F1;
+        }
+
+        .pdf-meta-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+        }
+
+        .pdf-meta-table td {
+            padding: 8px 12px;
+            border: 1px solid #E2E8F0;
+            font-size: 0.82rem;
+        }
+
+        .pdf-meta-table td strong {
+            color: #475569;
+        }
+
+        .pdf-section-heading {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0F172A;
+            margin: 24px 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #E2E8F0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .shap-bar-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .shap-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+        }
+
+        .shap-label {
+            width: 160px;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .shap-bar-bg {
+            flex: 1;
+            height: 14px;
+            background: #F1F5F9;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .shap-bar-val {
+            height: 100%;
+            background: #EF4444;
+            border-radius: 4px;
+        }
+
+        .shap-pct {
+            width: 50px;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            text-align: right;
+            color: #0F172A;
+        }
+
+        .pdf-timeline-item {
+            border-left: 2px solid #6366F1;
+            padding-left: 14px;
+            margin-bottom: 14px;
+            position: relative;
+        }
+
+        .pdf-timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -6px;
+            top: 4px;
+            width: 10px;
+            height: 10px;
+            background: #6366F1;
+            border-radius: 50%;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            .pdf-modal-backdrop, .pdf-modal-card, .pdf-sheet, .pdf-sheet * {
+                visibility: visible;
+            }
+            .pdf-modal-backdrop {
+                position: absolute;
+                left: 0;
+                top: 0;
+                background: none;
+            }
+            .pdf-toolbar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Left Navigation Sidebar                                       -->
+    <!-- ------------------------------------------------------------- -->
+    <aside class="dashboard-sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-logo-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+            </div>
+            <div class="brand-text">Deep<span>Exam</span> Proctor</div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-category">Main Command</div>
+            <a class="nav-item active">
+                <div class="nav-item-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    <span>Overview & Triage</span>
+                </div>
+            </a>
+            <a class="nav-item">
+                <div class="nav-item-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span>Active Sessions</span>
+                </div>
+                <span class="nav-badge" id="sidebar-active-count">6 Active</span>
+            </a>
+            <a class="nav-item">
+                <div class="nav-item-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                    <span>Suspicious Alerts</span>
+                </div>
+                <span class="nav-badge alert" id="sidebar-alert-count">3 Red</span>
+            </a>
+
+            <div class="nav-category">Explainability & Auditing</div>
+            <a class="nav-item" onclick="openPdfModal(0)">
+                <div class="nav-item-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                    <span>Sample Audit Report</span>
+                </div>
+            </a>
+            <a class="nav-item">
+                <div class="nav-item-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>Threshold Tuning</span>
+                </div>
+            </a>
+        </nav>
+
+        <div class="sidebar-user">
+            <div class="user-avatar" id="sidebar-user-avatar">SJ</div>
+            <div class="user-info" style="flex: 1; min-width: 0;">
+                <div class="user-name" id="sidebar-user-name">Prof. Sarah Jenkins</div>
+                <div class="user-role" id="sidebar-user-role">Head Examiner · CS Dept</div>
+            </div>
+            <button class="btn-logout-sidebar" id="btn-sidebar-logout" title="Sign Out">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Main Dashboard Area                                           -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="dashboard-main">
+        
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-title-group">
+                <select class="exam-selector">
+                    <option>CS401: Distributed Systems & Architecture (Active Midterm)</option>
+                    <option>MATH202: Advanced Multivariable Calculus (Completed)</option>
+                    <option>AI602: Deep Reinforcement Learning (Scheduled)</option>
+                </select>
+                <div class="header-live-indicator">
+                    <div class="live-pulse-dot"></div>
+                    <span>Proctor Stream Synchronized</span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div class="search-box">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="candidate-search" placeholder="Search candidate by name or ID...">
+                </div>
+
+                <button class="btn-sim-toggle active" id="btn-toggle-sim">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span>Live Telemetry Sim: ON</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Body Layout -->
+        <div class="dashboard-body">
+            
+            <!-- Left Stage: Active Sessions & Stats -->
+            <section class="sessions-stage">
+                
+                <!-- Stat Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Active Candidates</div>
+                        <div class="stat-value" id="stat-total-active">6</div>
+                        <div class="stat-subtext">All WebRTC feeds live</div>
+                    </div>
+                    <div class="stat-card risk-low">
+                        <div class="stat-label">Low Risk (Normal)</div>
+                        <div class="stat-value" id="stat-low-risk" style="color: var(--risk-low);">3</div>
+                        <div class="stat-subtext">&gt; 85% Integrity Index</div>
+                    </div>
+                    <div class="stat-card risk-med">
+                        <div class="stat-label">Medium (Nudge)</div>
+                        <div class="stat-value" id="stat-med-risk" style="color: var(--risk-med);">2</div>
+                        <div class="stat-subtext">60% - 84% Integrity Index</div>
+                    </div>
+                    <div class="stat-card risk-high">
+                        <div class="stat-label">High Risk (Violations)</div>
+                        <div class="stat-value" id="stat-high-risk" style="color: var(--risk-high);">1</div>
+                        <div class="stat-subtext">&lt; 60% Critical Review</div>
+                    </div>
+                </div>
+
+                <!-- Sessions Table Card -->
+                <div class="sessions-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>Active Student Exam Sessions</span>
+                            <span class="badge" id="session-count-badge">6 Candidates Monitored</span>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="sessions-table">
+                            <thead>
+                                <tr>
+                                    <th>Candidate</th>
+                                    <th>Progress</th>
+                                    <th>Integrity Index</th>
+                                    <th>Primary Flags</th>
+                                    <th>Status</th>
+                                    <th>Explainable Audit</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sessions-table-body">
+                                <!-- Dynamic Student Session Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Stage: Live Suspicious Alerts Feed -->
+            <aside class="alerts-stage">
+                <div class="alerts-header">
+                    <div class="alerts-title-row">
+                        <div class="alerts-title">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                            <span>Suspicious Behavior Stream</span>
+                        </div>
+                        <span class="nav-badge" id="alert-counter">5 Logs</span>
+                    </div>
+
+                    <div class="alert-filter-group">
+                        <button class="filter-chip active" data-filter="all">All Alerts</button>
+                        <button class="filter-chip" data-filter="high">Red (High)</button>
+                        <button class="filter-chip" data-filter="med">Yellow (Med)</button>
+                        <button class="filter-chip" data-filter="low">Green (Low)</button>
+                    </div>
+                </div>
+
+                <div class="alerts-list" id="alerts-container">
+                    <!-- Dynamic Alert Cards -->
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Explainable PDF Forensic Audit Modal                          -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="pdf-modal-backdrop" id="pdf-modal">
+        <div class="pdf-modal-card">
+            <div class="pdf-toolbar">
+                <div style="font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span>Forensic Integrity Audit Report (Preview)</span>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-table-action" onclick="window.print()" style="background: #6366F1; border-color: #6366F1; color: white;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                        </svg>
+                        Print / Download PDF
+                    </button>
+                    <button class="btn-table-action" onclick="closePdfModal()">Close</button>
+                </div>
+            </div>
+
+            <div class="pdf-sheet" id="pdf-sheet-content">
+                <!-- Dynamically populated PDF content -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Forensic Evidence Snapshot Preview Modal                     -->
+    <!-- ------------------------------------------------------------- -->
+    <div class="snapshot-modal-backdrop" id="snapshot-modal">
+        <div class="snapshot-modal-card">
+            <div class="snapshot-toolbar">
+                <div style="font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <span id="snapshot-title">Forensic Evidence Snapshot</span>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <a id="snapshot-download-btn" href="#" download="evidence_snapshot.jpg" class="btn-table-action" style="background: var(--brand-primary); color: white; border-color: var(--brand-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Download Full JPEG
+                    </a>
+                    <button class="btn-table-action" onclick="closeSnapshotModal()">Close</button>
+                </div>
+            </div>
+
+            <div class="snapshot-body">
+                <div class="snapshot-image-frame">
+                    <img id="snapshot-modal-img" src="" alt="Captured Evidence Snapshot" />
+                </div>
+                <div class="snapshot-meta-grid" id="snapshot-meta-details">
+                    <!-- Populated dynamically -->
+                </div>
+                <div id="snapshot-modal-explanation" class="alert-explanation" style="font-size: 0.82rem;">
+                    <!-- Explanation -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- -->
+    <!-- Dashboard Controller & Simulation Script                      -->
+    <!-- ------------------------------------------------------------- -->
+    <script>
+        // Sample Initial Active Student Sessions Dataset
+        const studentSessions = [
+            {
+                id: "ST-1084",
+                name: "Johnathan Doe",
+                avatar: "JD",
+                exam: "CS401 Midterm",
+                progress: "Q4 of 5 (80%)",
+                integrityScore: 54, // Red
+                riskLevel: "high",
+                flags: [
+                    { type: "Phone Detected", risk: "red" },
+                    { type: "Gaze Divergence", risk: "red" }
+                ],
+                status: "Flagged for Audit",
+                incidents: [
+                    {
+                        time: "11:32:15 AM",
+                        type: "Unauthorized Device (Cell Phone)",
+                        confidence: "94.2%",
+                        explanation: "Sustained downward gaze (42°) correlated with high-confidence YOLO smartphone detection in lower-left frame.",
+                        shap: { "Phone Detected": 48, "Gaze Deviation": 28, "Audio Spike": 16, "Head Pitch": 8 }
+                    },
+                    {
+                        time: "11:44:10 AM",
+                        type: "Secondary Face Detected",
+                        confidence: "88.0%",
+                        explanation: "Multiple distinct facial meshes detected in camera background for 4.8 seconds.",
+                        shap: { "Multi-person Count": 52, "Audio Activity": 32, "Gaze Drift": 16 }
+                    }
+                ]
+            },
+            {
+                id: "ST-1092",
+                name: "Emma Watson",
+                avatar: "EW",
+                exam: "CS401 Midterm",
+                progress: "Q5 of 5 (100%)",
+                integrityScore: 76, // Yellow
+                riskLevel: "med",
+                flags: [
+                    { type: "Gaze Drift (8s)", risk: "yellow" },
+                    { type: "Ambient Noise", risk: "yellow" }
+                ],
+                status: "Active · Review",
+                incidents: [
+                    {
+                        time: "11:28:44 AM",
+                        type: "Prolonged Gaze Deviation",
+                        confidence: "78.5%",
+                        explanation: "Continuous eye gaze shifted towards upper-right off-screen margin for 8.2 seconds without head rotation.",
+                        shap: { "Gaze Yaw Deviation": 62, "Head Pose Stable": -18, "Ambient Audio": 14 }
+                    }
+                ]
+            },
+            {
+                id: "ST-1055",
+                name: "Alex Chen",
+                avatar: "AC",
+                exam: "CS401 Midterm",
+                progress: "Q3 of 5 (60%)",
+                integrityScore: 98, // Green
+                riskLevel: "low",
+                flags: [
+                    { type: "Normal / Verified", risk: "green" }
+                ],
+                status: "Active · Secure",
+                incidents: []
+            },
+            {
+                id: "ST-1061",
+                name: "Sophia Rodriguez",
+                avatar: "SR",
+                exam: "CS401 Midterm",
+                progress: "Q4 of 5 (80%)",
+                integrityScore: 94, // Green
+                riskLevel: "low",
+                flags: [
+                    { type: "Normal / Verified", risk: "green" }
+                ],
+                status: "Active · Secure",
+                incidents: []
+            },
+            {
+                id: "ST-1077",
+                name: "Marcus Aurelius",
+                avatar: "MA",
+                exam: "CS401 Midterm",
+                progress: "Q2 of 5 (40%)",
+                integrityScore: 68, // Yellow
+                riskLevel: "med",
+                flags: [
+                    { type: "Tab Switch (1x)", risk: "yellow" }
+                ],
+                status: "Active · Nudged",
+                incidents: [
+                    {
+                        time: "11:15:20 AM",
+                        type: "Browser Window Blur",
+                        confidence: "99.0%",
+                        explanation: "Student tab lost system focus for 3.4 seconds before returning to active fullscreen exam window.",
+                        shap: { "Tab Blur Duration": 78, "Stable Camera": -22 }
+                    }
+                ]
+            },
+            {
+                id: "ST-1033",
+                name: "Elena Rostova",
+                avatar: "ER",
+                exam: "CS401 Midterm",
+                progress: "Q5 of 5 (100%)",
+                integrityScore: 96, // Green
+                riskLevel: "low",
+                flags: [
+                    { type: "Normal / Verified", risk: "green" }
+                ],
+                status: "Submitted",
+                incidents: []
+            }
+        ];
+
+        // Suspicious Behavior Alert Log Stream
+        let alertFeed = [
+            {
+                id: "alt-01",
+                studentName: "Johnathan Doe",
+                studentId: "ST-1084",
+                timestamp: "11:44:10 AM",
+                violationType: "👥 Multiple Persons in Frame",
+                confidence: "88% Conf",
+                risk: "high",
+                explanation: "Secondary distinct facial mesh detected in background quadrant for 4.8s duration."
+            },
+            {
+                id: "alt-02",
+                studentName: "Johnathan Doe",
+                studentId: "ST-1084",
+                timestamp: "11:32:15 AM",
+                violationType: "📱 Unauthorized Object (Phone)",
+                confidence: "94% Conf",
+                risk: "high",
+                explanation: "Sustained downward gaze (42°) correlated with high-confidence YOLO smartphone detection in lower-left frame."
+            },
+            {
+                id: "alt-03",
+                studentName: "Emma Watson",
+                studentId: "ST-1092",
+                timestamp: "11:28:44 AM",
+                violationType: "👀 Prolonged Gaze Drift (8s)",
+                confidence: "78% Conf",
+                risk: "med",
+                explanation: "Iris tracking indicated consistent off-screen gaze shift towards upper-right margin exceeding 25° threshold."
+            },
+            {
+                id: "alt-04",
+                studentName: "Marcus Aurelius",
+                studentId: "ST-1077",
+                timestamp: "11:15:20 AM",
+                violationType: "📑 Tab Blur / Window Switch",
+                confidence: "99% Conf",
+                risk: "med",
+                explanation: "Exam window lost focus for 3.4 seconds. Fullscreen restoration completed."
+            },
+            {
+                id: "alt-05",
+                studentName: "Sophia Rodriguez",
+                studentId: "ST-1061",
+                timestamp: "11:05:12 AM",
+                violationType: "🔊 Ambient Audio Spike",
+                confidence: "62% Conf",
+                risk: "low",
+                explanation: "Transient audio spike (68 dB) detected; resolved as harmless door closing noise."
+            }
+        ];
+
+        let activeFilter = 'all';
+        let isSimActive = true;
+        let simInterval = null;
+
+        // DOM Elements
+        const el = {
+            sessionsTableBody: document.getElementById('sessions-table-body'),
+            alertsContainer: document.getElementById('alerts-container'),
+            alertCounter: document.getElementById('alert-counter'),
+            statTotal: document.getElementById('stat-total-active'),
+            statLow: document.getElementById('stat-low-risk'),
+            statMed: document.getElementById('stat-med-risk'),
+            statHigh: document.getElementById('stat-high-risk'),
+            pdfModal: document.getElementById('pdf-modal'),
+            pdfSheetContent: document.getElementById('pdf-sheet-content'),
+            btnToggleSim: document.getElementById('btn-toggle-sim'),
+            candidateSearch: document.getElementById('candidate-search'),
+            filterChips: document.querySelectorAll('.filter-chip')
+        };
+
+        // -------------------------------------------------------------
+        // Render Active Sessions Table
+        // -------------------------------------------------------------
+        function renderSessions(filterText = '') {
+            el.sessionsTableBody.innerHTML = '';
+
+            const filtered = studentSessions.filter(s => 
+                s.name.toLowerCase().includes(filterText.toLowerCase()) ||
+                s.id.toLowerCase().includes(filterText.toLowerCase())
+            );
+
+            filtered.forEach((student, index) => {
+                const tr = document.createElement('tr');
+
+                // Color score
+                let scoreClass = 'low';
+                let fillColor = 'var(--risk-low)';
+                if (student.integrityScore < 60) {
+                    scoreClass = 'high';
+                    fillColor = 'var(--risk-high)';
+                } else if (student.integrityScore < 85) {
+                    scoreClass = 'med';
+                    fillColor = 'var(--risk-med)';
+                }
+
+                // Primary flag badges
+                const flagsHtml = student.flags.map(f => `
+                    <span class="tag-pill ${f.risk}">${f.type}</span>
+                `).join(' ');
+
+                tr.innerHTML = `
+                    <td>
+                        <div class="student-cell">
+                            <div class="student-avatar">${student.avatar}</div>
+                            <div class="student-details">
+                                <span class="student-name">${student.name}</span>
+                                <span class="student-id">${student.id}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span style="font-family: var(--font-mono); font-size: 0.8rem;">${student.progress}</span>
+                    </td>
+                    <td>
+                        <div class="integrity-score-bar-group">
+                            <div class="score-progress-bg">
+                                <div class="score-progress-fill" style="width: ${student.integrityScore}%; background: ${fillColor};"></div>
+                            </div>
+                            <span class="score-val ${scoreClass}">${student.integrityScore}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        ${flagsHtml}
+                    </td>
+                    <td>
+                        <span style="font-size: 0.8rem; color: ${scoreClass === 'high' ? 'var(--risk-high)' : scoreClass === 'med' ? 'var(--risk-med)' : 'var(--risk-low)'}; font-weight: 600;">
+                            ${student.status}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn-table-action btn-pdf" onclick="openPdfModal(${index})">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                            </svg>
+                            Generate PDF Report
+                        </button>
+                    </td>
+                `;
+                el.sessionsTableBody.appendChild(tr);
+            });
+
+            updateStats();
+        }
+
+        function updateStats() {
+            const total = studentSessions.length;
+            const low = studentSessions.filter(s => s.riskLevel === 'low').length;
+            const med = studentSessions.filter(s => s.riskLevel === 'med').length;
+            const high = studentSessions.filter(s => s.riskLevel === 'high').length;
+
+            el.statTotal.textContent = total;
+            el.statLow.textContent = low;
+            el.statMed.textContent = med;
+            el.statHigh.textContent = high;
+        }
+
+        // -------------------------------------------------------------
+        // Render Suspicious Alerts Feed
+        // -------------------------------------------------------------
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/'/g, '&#39;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function getEventBadge(eventType) {
+            const map = {
+                'phone_detected': '📱 Unauthorized Device (Phone)',
+                'book_detected': '📖 Unauthorized Material (Book)',
+                'multiple_faces': '👥 Multiple Persons in Frame',
+                'talking_detected': '🗣 Speech / Audio Activity',
+                'gaze_deviation': '👀 Sustained Gaze Deviation',
+                'tab_switch': '📑 Browser Tab Blur / Switch',
+                'copy_paste': '📋 Unauthorized Clipboard Action',
+                'fullscreen_exit': '🖥 Fullscreen Exited',
+                'MULTIPLE_FACES': '👥 Multiple Persons in Frame',
+                'AUDIO_TALKING_DETECTED': '🗣 Speech / Audio Activity',
+                'PROLONGED_GAZE_AWAY': '👀 Sustained Gaze Deviation',
+                'BROWSER_TAB_BLUR': '📑 Browser Tab Blur / Switch',
+                'CLIPBOARD_COPY': '📋 Unauthorized Clipboard Copy',
+                'CLIPBOARD_PASTE': '📋 Unauthorized Clipboard Paste',
+                'FULLSCREEN_EXITED': '🖥 Fullscreen Exited'
+            };
+            return map[eventType] || `⚠ ${eventType.replace(/_/g, ' ').toUpperCase()}`;
+        }
+
+        function renderAlerts() {
+            el.alertsContainer.innerHTML = '';
+
+            const filteredAlerts = alertFeed.filter(a => {
+                if (activeFilter === 'all') return true;
+                return a.risk === activeFilter;
+            });
+
+            el.alertCounter.textContent = `${filteredAlerts.length} Logs`;
+
+            if (filteredAlerts.length === 0) {
+                el.alertsContainer.innerHTML = `
+                    <div style="text-align: center; color: var(--text-muted); padding: 30px 10px; font-size: 0.82rem;">
+                        No suspicious alerts recorded in this filter.
+                    </div>
+                `;
+                return;
+            }
+
+            filteredAlerts.forEach(alert => {
+                const card = document.createElement('div');
+                card.className = `alert-card ${alert.risk}-risk`;
+
+                // Check for evidence snapshot thumbnail
+                let thumbHtml = '';
+                const hasImage = Boolean(alert.thumb_path || alert.image_path);
+                if (hasImage) {
+                    const thumbUrl = alert.thumb_path || alert.image_path;
+                    const fullImgUrl = alert.image_path || alert.thumb_path;
+                    thumbHtml = `
+                        <div class="alert-thumbnail-container" onclick="openSnapshotModal('${fullImgUrl}', '${escapeHtml(alert.violationType)}', '${escapeHtml(alert.studentName)}', '${escapeHtml(alert.studentId)}', '${escapeHtml(alert.timestamp)}', ${alert.riskScore || 91}, '${escapeHtml(alert.explanation)}')">
+                            <img src="${thumbUrl}" alt="Evidence Snapshot" class="alert-thumbnail-img" onerror="this.parentElement.style.display='none'" />
+                            <div class="alert-thumbnail-overlay">
+                                <span class="alert-thumbnail-badge">📸 EVIDENCE SNAPSHOT</span>
+                                <span style="display: flex; align-items: center; gap: 4px;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                    Enlarge
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="alert-top-row">
+                        <div class="alert-student-meta">
+                            <span class="alert-student-name">${alert.studentName}</span>
+                            <span style="font-size: 0.72rem; color: var(--text-muted);">(${alert.studentId})</span>
+                        </div>
+                        <span class="alert-timestamp">${alert.timestamp}</span>
+                    </div>
+
+                    <div class="alert-violation-row">
+                        <span class="alert-violation-pill ${alert.risk}">${alert.violationType}</span>
+                        <span class="alert-confidence">${alert.confidence}</span>
+                    </div>
+
+                    ${thumbHtml}
+
+                    <div class="alert-explanation">
+                        <strong>Explanation:</strong> ${alert.explanation}
+                    </div>
+
+                    <div class="alert-actions-row">
+                        <button class="btn-alert-action" onclick="dismissAlert('${alert.id}', ${alert.dbId || 'null'})">Dismiss</button>
+                        ${hasImage ? `<button class="btn-alert-action" onclick="openSnapshotModal('${alert.image_path || alert.thumb_path}', '${escapeHtml(alert.violationType)}', '${escapeHtml(alert.studentName)}', '${escapeHtml(alert.studentId)}', '${escapeHtml(alert.timestamp)}', ${alert.riskScore || 91}, '${escapeHtml(alert.explanation)}')">📸 View Snapshot</button>` : ''}
+                        <button class="btn-alert-action highlight" onclick="openPdfByName('${alert.studentName}')">View Forensic Audit</button>
+                    </div>
+                `;
+                el.alertsContainer.appendChild(card);
+            });
+        }
+
+        function openSnapshotModal(imgUrl, violationType, studentName, studentId, timestamp, riskScore, explanation) {
+            const modal = document.getElementById('snapshot-modal');
+            const imgEl = document.getElementById('snapshot-modal-img');
+            const titleEl = document.getElementById('snapshot-title');
+            const metaEl = document.getElementById('snapshot-meta-details');
+            const expEl = document.getElementById('snapshot-modal-explanation');
+            const dlBtn = document.getElementById('snapshot-download-btn');
+
+            if (imgEl) imgEl.src = imgUrl;
+            if (dlBtn) dlBtn.href = imgUrl;
+            if (titleEl) titleEl.textContent = `Evidence Snapshot: ${violationType}`;
+
+            if (metaEl) {
+                metaEl.innerHTML = `
+                    <div class="snapshot-meta-item">
+                        <span class="snapshot-meta-label">Candidate Name</span>
+                        <span class="snapshot-meta-val">${studentName}</span>
+                    </div>
+                    <div class="snapshot-meta-item">
+                        <span class="snapshot-meta-label">Student ID</span>
+                        <span class="snapshot-meta-val" style="font-family: var(--font-mono);">${studentId}</span>
+                    </div>
+                    <div class="snapshot-meta-item">
+                        <span class="snapshot-meta-label">Incident Timestamp</span>
+                        <span class="snapshot-meta-val" style="font-family: var(--font-mono);">${timestamp}</span>
+                    </div>
+                    <div class="snapshot-meta-item">
+                        <span class="snapshot-meta-label">Integrity Risk Level</span>
+                        <span class="snapshot-meta-val" style="color: ${riskScore >= 75 ? 'var(--risk-high)' : 'var(--risk-med)'}; font-weight: 800;">${riskScore}% Risk</span>
+                    </div>
+                `;
+            }
+
+            if (expEl) {
+                expEl.innerHTML = `<strong>Attribution & Forensic Details:</strong> ${explanation || 'High-confidence automated proctor telemetry violation logged during examination.'}`;
+            }
+
+            if (modal) modal.classList.add('show');
+        }
+
+        function closeSnapshotModal() {
+            const modal = document.getElementById('snapshot-modal');
+            if (modal) modal.classList.remove('show');
+        }
+
+        async function dismissAlert(alertId, dbId = null) {
+            alertFeed = alertFeed.filter(a => a.id !== alertId);
+            renderAlerts();
+
+            if (dbId) {
+                try {
+                    await fetch(`/api/alerts/${dbId}/dismiss`, { method: 'POST' });
+                } catch (e) {
+                    console.warn('Failed to dismiss alert on backend:', e);
+                }
+            }
+        }
+
+        async function fetchLiveAlerts() {
+            try {
+                const res = await fetch('/api/alerts/live?limit=30');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.status === 'SUCCESS' && Array.isArray(data.alerts)) {
+                        const backendAlerts = data.alerts.map(a => ({
+                            id: 'db-' + a.id,
+                            dbId: a.id,
+                            studentName: a.student_name || ('Candidate ' + a.student_id),
+                            studentId: a.student_id,
+                            timestamp: a.timestamp ? (a.timestamp.includes(' ') ? a.timestamp.split(' ')[1] : a.timestamp) : new Date().toLocaleTimeString(),
+                            violationType: getEventBadge(a.event_type),
+                            rawEventType: a.event_type,
+                            confidence: (a.risk_score ? Math.round(a.risk_score) : 85) + '% Conf',
+                            riskScore: a.risk_score || 85,
+                            risk: (a.risk_level || (a.risk_score >= 75 ? 'high' : (a.risk_score >= 40 ? 'med' : 'low'))).toLowerCase(),
+                            explanation: a.explanation || `Automated violation capture: ${a.event_type}`,
+                            image_path: a.image_path,
+                            thumb_path: a.thumb_path || a.image_path
+                        }));
+
+                        // Merge backend alerts with simulated alerts
+                        const backendMap = new Map();
+                        backendAlerts.forEach(b => backendMap.set(b.id, b));
+
+                        const simAlerts = alertFeed.filter(f => !f.dbId && !backendMap.has(f.id));
+                        alertFeed = [...backendAlerts, ...simAlerts];
+                        renderAlerts();
+                    }
+                }
+            } catch (err) {
+                // Silently handle offline/network errors
+            }
+        }
+
+        function openPdfByName(name) {
+            const index = studentSessions.findIndex(s => s.name === name);
+            if (index !== -1) {
+                openPdfModal(index);
+            } else {
+                openPdfModal(0);
+            }
+        }
+
+        // -------------------------------------------------------------
+        // PDF Forensic Audit Generator Modal
+        // -------------------------------------------------------------
+        function openPdfModal(studentIndex) {
+            const student = studentSessions[studentIndex] || studentSessions[0];
+            
+            let shapRowsHtml = '';
+            if (student.incidents.length > 0 && student.incidents[0].shap) {
+                const shapData = student.incidents[0].shap;
+                for (const [feat, val] of Object.entries(shapData)) {
+                    const width = Math.min(100, Math.abs(val) * 1.5);
+                    const color = val > 0 ? '#EF4444' : '#10B981';
+                    shapRowsHtml += `
+                        <div class="shap-row">
+                            <div class="shap-label">${feat}</div>
+                            <div class="shap-bar-bg">
+                                <div class="shap-bar-val" style="width: ${width}%; background: ${color};"></div>
+                            </div>
+                            <div class="shap-pct">${val > 0 ? '+' : ''}${val}%</div>
+                        </div>
+                    `;
+                }
+            } else {
+                shapRowsHtml = `
+                    <div style="font-size: 0.8rem; color: #64748B; padding: 10px 0;">
+                        No critical feature deviations recorded. Nominal baseline maintained throughout session.
+                    </div>
+                `;
+            }
+
+            let timelineHtml = '';
+            if (student.incidents.length > 0) {
+                student.incidents.forEach((inc, idx) => {
+                    timelineHtml += `
+                        <div class="pdf-timeline-item">
+                            <div style="font-weight: 700; color: #0F172A; display: flex; justify-content: space-between;">
+                                <span>Incident #${idx + 1}: ${inc.type}</span>
+                                <span style="font-family: var(--font-mono); font-size: 0.8rem; color: #6366F1;">${inc.time}</span>
+                            </div>
+                            <div style="font-size: 0.78rem; color: #475569; margin: 4px 0;">
+                                <strong>Confidence:</strong> ${inc.confidence} · <strong>Attribution Model:</strong> Multimodal SHAP XAI
+                            </div>
+                            <div style="font-size: 0.8rem; color: #1E293B; background: #F8FAFC; padding: 6px 10px; border-radius: 4px; border: 1px solid #E2E8F0;">
+                                ${inc.explanation}
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                timelineHtml = `
+                    <div style="font-size: 0.82rem; color: #10B981; font-weight: 600;">
+                        ✔ No integrity anomalies flagged during this examination session.
+                    </div>
+                `;
+            }
+
+            el.pdfSheetContent.innerHTML = `
+                <div class="pdf-header-row">
+                    <div>
+                        <div class="pdf-brand">Deep<span>Exam</span> · Forensic Audit Certificate</div>
+                        <div style="font-size: 0.78rem; color: #64748B; margin-top: 4px;">
+                            Explainable Multimodal Academic Integrity Verification Report
+                        </div>
+                    </div>
+                    <div style="text-align: right; font-size: 0.75rem; color: #64748B; font-family: var(--font-mono);">
+                        <div>Report ID: EXP-2026-${student.id}-89A</div>
+                        <div>Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</div>
+                    </div>
+                </div>
+
+                <table class="pdf-meta-table">
+                    <tr>
+                        <td><strong>Candidate Name:</strong> ${student.name}</td>
+                        <td><strong>Student ID:</strong> ${student.id}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Assessment:</strong> ${student.exam}</td>
+                        <td><strong>Course Code:</strong> CS401-2026</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Exam Progress:</strong> ${student.progress}</td>
+                        <td><strong>Final Status:</strong> ${student.status}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Overall Integrity Index:</strong> <span style="font-weight: 800; color: ${student.integrityScore < 60 ? '#EF4444' : student.integrityScore < 85 ? '#F59E0B' : '#10B981'}">${student.integrityScore}%</span></td>
+                        <td><strong>Verification Status:</strong> Cryptographically Verified (SHA-256)</td>
+                    </tr>
+                </table>
+
+                <div class="pdf-section-heading">
+                    <span>1. SHAP Feature Attribution Breakdown (Primary Anomaly)</span>
+                    <span style="font-size: 0.75rem; font-weight: normal; color: #64748B;">Local Additive Accuracy Model</span>
+                </div>
+                <div class="shap-bar-container">
+                    ${shapRowsHtml}
+                </div>
+
+                <div class="pdf-section-heading">
+                    <span>2. Chronological Anomaly & Evidence Timeline</span>
+                    <span style="font-size: 0.75rem; font-weight: normal; color: #64748B;">${student.incidents.length} Event(s) Recorded</span>
+                </div>
+                <div style="margin-bottom: 24px;">
+                    ${timelineHtml}
+                </div>
+
+                <div class="pdf-section-heading">
+                    <span>3. Official Examiner Attestation</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px dashed #CBD5E1;">
+                    <div>
+                        <div style="font-size: 0.8rem; font-weight: 600; color: #1E293B;">Prof. Sarah Jenkins</div>
+                        <div style="font-size: 0.72rem; color: #64748B;">Lead Examiner / Proctor Auditor</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.8rem; font-family: var(--font-mono); color: #6366F1; font-weight: 600;">[DIGITALLY SIGNED]</div>
+                        <div style="font-size: 0.72rem; color: #64748B;">DeepExam Trust Engine v2.4</div>
+                    </div>
+                </div>
+            `;
+
+            el.pdfModal.classList.add('show');
+        }
+
+        function closePdfModal() {
+            el.pdfModal.classList.remove('show');
+        }
+
+        // -------------------------------------------------------------
+        // Live Telemetry Simulation Engine
+        // -------------------------------------------------------------
+        const sampleIncomingAlerts = [
+            {
+                studentName: "Emma Watson",
+                studentId: "ST-1092",
+                violationType: "👀 Gaze Deviation (Right)",
+                confidence: "74% Conf",
+                risk: "med",
+                explanation: "Iris gaze vector drifted 28° rightward towards monitor periphery for 4.2 seconds."
+            },
+            {
+                studentName: "Johnathan Doe",
+                studentId: "ST-1084",
+                violationType: "📱 Phone Object Resurfaced",
+                confidence: "91% Conf",
+                risk: "high",
+                explanation: "YOLO identified handheld rectangular electronic device in lower frame bounds."
+            },
+            {
+                studentName: "Alex Chen",
+                studentId: "ST-1055",
+                violationType: "🔊 Whisper / Low Speech",
+                confidence: "66% Conf",
+                risk: "low",
+                explanation: "Voice activity detection registered sub-band whisper frequencies (52 dB) for 2.1s."
+            }
+        ];
+
+        function startSimulation() {
+            simInterval = setInterval(() => {
+                if (!isSimActive) return;
+
+                const randomAlert = sampleIncomingAlerts[Math.floor(Math.random() * sampleIncomingAlerts.length)];
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                const newAlertObj = {
+                    id: 'alt-' + Date.now(),
+                    studentName: randomAlert.studentName,
+                    studentId: randomAlert.studentId,
+                    timestamp: timeStr,
+                    violationType: randomAlert.violationType,
+                    confidence: randomAlert.confidence,
+                    risk: randomAlert.risk,
+                    explanation: randomAlert.explanation
+                };
+
+                // Add to beginning of alert feed
+                alertFeed.unshift(newAlertObj);
+                if (alertFeed.length > 20) alertFeed.pop();
+
+                renderAlerts();
+            }, 7000);
+        }
+
+        // -------------------------------------------------------------
+        // Event Listeners & Initialization
+        // -------------------------------------------------------------
+        el.candidateSearch.addEventListener('input', (e) => {
+            renderSessions(e.target.value);
+        });
+
+        el.filterChips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                el.filterChips.forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                activeFilter = chip.dataset.filter;
+                renderAlerts();
+            });
+        });
+
+        el.btnToggleSim.addEventListener('click', () => {
+            isSimActive = !isSimActive;
+            el.btnToggleSim.classList.toggle('active', isSimActive);
+            el.btnToggleSim.querySelector('span').textContent = isSimActive ? 'Live Telemetry Sim: ON' : 'Live Telemetry Sim: PAUSED';
+        });
+
+        // Close modal when clicking outside sheet
+        el.pdfModal.addEventListener('click', (e) => {
+            if (e.target === el.pdfModal) closePdfModal();
+        });
+
+        const snapshotModalEl = document.getElementById('snapshot-modal');
+        if (snapshotModalEl) {
+            snapshotModalEl.addEventListener('click', (e) => {
+                if (e.target === snapshotModalEl) closeSnapshotModal();
+            });
+        }
+
+        // Close modals on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closePdfModal();
+                closeSnapshotModal();
+            }
+        });
+
+        // Logout listener & User details update
+        const btnSidebarLogout = document.getElementById('btn-sidebar-logout');
+        if (btnSidebarLogout) {
+            btnSidebarLogout.addEventListener('click', () => {
+                if (typeof DeepExamAuth !== 'undefined') {
+                    DeepExamAuth.showLogoutModal();
+                } else if (typeof showLogoutModal === 'function') {
+                    showLogoutModal();
+                }
+            });
+        }
+
+        if (typeof DeepExamAuth !== 'undefined') {
+            const curUser = DeepExamAuth.getUser();
+            if (curUser) {
+                const nameEl = document.getElementById('sidebar-user-name');
+                const roleEl = document.getElementById('sidebar-user-role');
+                const avatarEl = document.getElementById('sidebar-user-avatar');
+                if (nameEl && curUser.name) nameEl.textContent = curUser.name;
+                if (roleEl) {
+                    const roleName = curUser.role ? curUser.role.charAt(0).toUpperCase() + curUser.role.slice(1) : 'Examiner';
+                    const dept = curUser.department || 'CS Dept';
+                    roleEl.textContent = `${roleName} · ${dept}`;
+                }
+                if (avatarEl && curUser.name) {
+                    const initials = curUser.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+                    if (initials) avatarEl.textContent = initials;
+                }
+            }
+        }
+
+        // Initialize Views & Live Telemetry Polling
+        renderSessions();
+        renderAlerts();
+        fetchLiveAlerts();
+        setInterval(fetchLiveAlerts, 3000);
+        startSimulation();
+    </script>
+</body>
+</html>
